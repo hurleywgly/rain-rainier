@@ -29,6 +29,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
   const pauseTimerRef = useRef<number | null>(null);
 
   const [activeDeck, setActiveDeck] = useState<0 | 1>(0);
+  const [fadingFrom, setFadingFrom] = useState<0 | 1 | null>(null);
   const [deckReady, setDeckReady] = useState<[boolean, boolean]>([false, false]);
 
   useEffect(() => {
@@ -37,6 +38,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
     activeDeckRef.current = 0;
     crossfadingRef.current = false;
     setActiveDeck(0);
+    setFadingFrom(null);
     setDeckReady([false, false]);
 
     if (reducedMotion || !deckA || !deckB) return;
@@ -69,6 +71,9 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
         .play()
         .then(() => {
           activeDeckRef.current = nextIndex;
+          // Keep outgoing deck opaque underneath while incoming deck dissolves in on top
+          // (true 100%-opaque optical dissolve with zero poster bleed-through).
+          setFadingFrom(deckIndex);
           setActiveDeck(nextIndex);
           setDeckReady(prev =>
             nextIndex === 0 ? [true, prev[1]] : [prev[0], true]
@@ -80,6 +85,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
           pauseTimerRef.current = window.setTimeout(() => {
             current.pause();
             current.currentTime = 0;
+            setFadingFrom(null);
             crossfadingRef.current = false;
           }, Math.round(LOOP_CROSSFADE_SEC * 1000) + 120);
         })
@@ -105,7 +111,15 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
     };
   }, [state, reducedMotion]);
 
-  const anyVideoReady = !reducedMotion && (deckReady[0] || deckReady[1]);
+  const deckClass = (index: 0 | 1) => {
+    const isIncoming = activeDeck === index && deckReady[index];
+    const isOutgoing = fadingFrom === index;
+    const zClass = isIncoming ? 'z-10' : 'z-0';
+    const opacityClass = isIncoming || isOutgoing ? 'opacity-100' : 'opacity-0';
+    // Only animate opacity on the incoming top deck so the outgoing deck stays solid beneath it.
+    const transitionClass = isIncoming ? 'transition-opacity duration-[1100ms] ease-linear' : '';
+    return `absolute inset-0 w-full h-full object-cover ${zClass} ${opacityClass} ${transitionClass}`;
+  };
 
   return (
     <div
@@ -121,7 +135,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
           fetchPriority="high"
           decoding="sync"
           className={`absolute inset-0 w-full h-full object-cover ${
-            !reducedMotion && !anyVideoReady ? 'animate-poster-drift' : ''
+            !reducedMotion ? 'animate-poster-drift' : ''
           }`}
           style={{
             objectPosition: theme.posterPosition,
@@ -129,14 +143,12 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
           }}
         />
 
-        {/* Dual-deck video loop: dissolves across the loop boundary with zero hard-cut seam */}
+        {/* Dual-deck video loop: optical dissolve across loop boundaries with zero poster bleed */}
         {!reducedMotion && (
           <>
             <video
               ref={deckARef}
-              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1100ms] ease-linear ${
-                activeDeck === 0 && deckReady[0] ? 'opacity-100' : 'opacity-0'
-              }`}
+              className={deckClass(0)}
               style={{
                 objectPosition: theme.posterPosition,
                 filter: theme.filter,
@@ -154,9 +166,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
 
             <video
               ref={deckBRef}
-              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1100ms] ease-linear ${
-                activeDeck === 1 && deckReady[1] ? 'opacity-100' : 'opacity-0'
-              }`}
+              className={deckClass(1)}
               style={{
                 objectPosition: theme.posterPosition,
                 filter: theme.filter,

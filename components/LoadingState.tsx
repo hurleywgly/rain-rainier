@@ -7,7 +7,8 @@ export function LoadingState() {
       role="status"
       aria-live="polite"
     >
-      <div className="text-center space-y-5 px-6">
+      <div className="absolute inset-0 season-grain opacity-[0.035] pointer-events-none" aria-hidden="true" />
+      <div className="relative text-center space-y-5 px-6">
         <div
           className="w-12 h-12 border-2 border-white/20 border-t-cream rounded-full animate-spin mx-auto motion-reduce:animate-none"
           aria-hidden="true"

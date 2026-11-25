@@ -81,7 +81,8 @@
     .bottom-bar {
       display: flex; align-items: flex-end; justify-content: space-between; gap: 32px;
     }
-    .metrics { display: flex; gap: clamp(28px, 4.5vw, 72px); }
+    .metrics { display: flex; gap: clamp(28px, 4.5vw, 72px); transition: opacity 550ms ease; }
+    .fading { opacity: 0; }
     .m-label {
       font-family: 'DidotLocal', Georgia, serif; font-style: italic;
       color: var(--accent, #F6C98B);
@@ -217,14 +218,30 @@
       ).join('');
     }
 
-    function activate(idx) {
+    function activate(idx, immediate = false) {
       activeIndex = idx % SCENES.length;
       const s = SCENES[activeIndex];
       currentAtmo = s.atmo;
       overlay.style.setProperty('--accent', s.accent);
       overlay.style.setProperty('--glow', s.glow);
-      stateText.textContent = s.label;
-      renderMetrics(s.data);
+
+      const applyCopy = () => {
+        stateText.textContent = s.label;
+        renderMetrics(s.data);
+      };
+
+      if (immediate || reducedMotion) {
+        applyCopy();
+      } else {
+        const headline = document.getElementById('headline');
+        headline.classList.add('fading');
+        metricsEl.classList.add('fading');
+        window.setTimeout(() => {
+          applyCopy();
+          headline.classList.remove('fading');
+          metricsEl.classList.remove('fading');
+        }, 420);
+      }
 
       sceneEls.forEach((item, i) => {
         const isActive = i === activeIndex;
@@ -296,7 +313,7 @@
       if (!reducedMotion) window.requestAnimationFrame(tick);
     }
 
-    activate(0);
+    activate(0, true);
     if (!reducedMotion) {
       window.requestAnimationFrame(tick);
       window.setInterval(() => activate(activeIndex + 1), 18000);
