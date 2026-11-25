@@ -50,26 +50,26 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
     <div className="flex flex-col animate-rise" style={{ animationDelay: `${delay}ms` }}>
       <div
         className={`font-serif italic text-[color:var(--season-accent)] mb-1.5 sm:mb-2 ${
-          hero ? 'text-xl sm:text-lg md:text-xl lg:text-2xl' : 'text-base sm:text-lg md:text-xl lg:text-2xl'
+          hero ? 'text-xl sm:text-lg md:text-xl xl:text-2xl' : 'text-base sm:text-lg md:text-xl xl:text-2xl'
         }`}
       >
         {label}
       </div>
-      <div className="text-white season-text-shadow tabular-nums">
+      <div className="text-white season-text-shadow tabular-nums whitespace-nowrap">
         {hasValue ? (
           <>
             <span
               className={`font-sans font-medium leading-none tracking-tight ${
                 hero
-                  ? 'text-[80px] sm:text-5xl md:text-6xl lg:text-[64px]'
-                  : 'text-4xl sm:text-5xl md:text-6xl lg:text-[64px]'
+                  ? 'text-[80px] sm:text-5xl md:text-[56px] xl:text-[64px]'
+                  : 'text-4xl sm:text-5xl md:text-[56px] xl:text-[64px]'
               }`}
             >
               {formatMetricNumber(value)}
             </span>
             <span
               className={`font-sans font-light text-white/80 ${
-                hero ? 'text-5xl sm:text-3xl md:text-4xl' : 'text-xl sm:text-3xl md:text-4xl'
+                hero ? 'text-5xl sm:text-3xl md:text-[34px] xl:text-4xl' : 'text-xl sm:text-3xl md:text-[34px] xl:text-4xl'
               } ${unit === '°' ? 'align-top' : 'ml-0.5'}`}
             >
               {unit}
@@ -80,8 +80,8 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
             aria-label="Unavailable"
             className={`font-sans font-light leading-none text-white/60 ${
               hero
-                ? 'text-[80px] sm:text-5xl md:text-6xl lg:text-[64px]'
-                : 'text-4xl sm:text-5xl md:text-6xl lg:text-[64px]'
+                ? 'text-[80px] sm:text-5xl md:text-[56px] xl:text-[64px]'
+                : 'text-4xl sm:text-5xl md:text-[56px] xl:text-[64px]'
             }`}
           >
             —
@@ -105,22 +105,21 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
 
   return (
     <div
-      className="relative z-10 flex flex-col h-full px-6 sm:px-20 lg:px-36 pt-20 sm:pt-16 lg:pt-24 pb-24 sm:pb-28"
+      className="relative z-10 flex flex-col h-full px-6 sm:px-10 md:px-14 lg:px-20 xl:px-36 pt-20 sm:pt-14 md:pt-16 lg:pt-14 xl:pt-24 pb-24 xl:pb-28"
       style={themeVars}
     >
       {/* Main headline - upper left */}
-      {/* Seattle = Didot Bold 120pt, -6% letter spacing */}
-      {/* State = Didot Bold 180pt, -6% letter spacing */}
+      {/* Monotonic fluid scale across mobile, tablet portrait/landscape, and desktop */}
       <h1
         key={data.state}
         aria-live="polite"
         className="font-serif font-bold text-cream leading-[0.95] tracking-[-0.05em] season-headline"
       >
-        <span className="block text-5xl sm:text-7xl md:text-8xl lg:text-[clamp(72px,7vw,120px)] animate-rise">
+        <span className="block text-5xl sm:text-[clamp(56px,7.5vw,76px)] md:text-[clamp(68px,7.5vw,84px)] lg:text-[clamp(76px,7vw,120px)] animate-rise">
           Seattle,
         </span>
         <span
-          className="block text-[64px] sm:text-8xl md:text-9xl lg:text-[clamp(96px,10.5vw,180px)] mt-1 sm:mt-2 animate-rise"
+          className="block text-[64px] sm:text-[clamp(68px,9.5vw,88px)] md:text-[clamp(80px,9.8vw,104px)] lg:text-[clamp(96px,9.8vw,180px)] xl:text-[clamp(112px,10.5vw,180px)] mt-1 sm:mt-2 animate-rise"
           style={{ animationDelay: '120ms' }}
         >
           {stateTextMap[data.state]}
@@ -166,12 +165,13 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
       />
 
       {/* Weather data - bottom left */}
-      {/* Mobile: Hero Temp + Row of 3 */}
-      {/* Desktop: Horizontal row of all 4 */}
-      <div className="flex flex-col sm:flex-row sm:items-end gap-7 sm:gap-8 md:gap-10 lg:gap-16 mb-6 sm:mb-10">
+      {/* Mobile (<640px): Hero Temp + Row of 3 */}
+      {/* Tablet Portrait (640-1023px): Balanced 2x2 grid */}
+      {/* Tablet Landscape & Desktop (1024px+): Horizontal row of all 4 */}
+      <div className="flex flex-col sm:grid sm:grid-cols-2 sm:max-w-lg md:max-w-xl lg:max-w-none lg:flex lg:flex-row lg:items-end gap-7 sm:gap-x-12 sm:gap-y-6 md:gap-x-16 md:gap-y-7 lg:gap-10 xl:gap-16 mb-6 xl:mb-10">
         <Metric label="Temperature" value={data.temperature} unit="°" hero delay={300} />
 
-        {/* Secondary Metrics Container - Row on Mobile */}
+        {/* Secondary Metrics Container - Row on Mobile, flattened on Tablet/Desktop */}
         <div className="flex flex-row justify-between sm:contents gap-4">
           <Metric label="Feels Like" value={data.feelsLike} unit="°" delay={360} />
           <Metric

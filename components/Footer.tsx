@@ -6,9 +6,9 @@ export function Footer() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <footer className="fixed bottom-0 left-0 right-0 z-20 px-6 sm:px-20 lg:px-36 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6">
-      {/* Mobile/Tablet/Small Desktop: Flex row with Info Icon and Credits */}
-      <div className="xl:hidden flex items-center justify-between w-full relative">
+    <footer className="fixed bottom-0 left-0 right-0 z-20 px-6 sm:px-10 md:px-14 lg:px-20 xl:px-36 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6">
+      {/* Mobile & Portrait Tablet (<1024px): Flex row with Info Icon and Credits */}
+      <div className="lg:hidden flex items-center justify-between w-full relative">
         {/* Info Icon with Toggle */}
         <div className="relative">
           <button
@@ -48,17 +48,36 @@ export function Footer() {
         </div>
       </div>
 
+      {/* Landscape Tablet (1024-1279px): Inline attribution and right-aligned credits */}
+      <div className="hidden lg:flex xl:hidden items-baseline justify-between gap-6 w-full">
+        <p className="font-serif italic text-base text-white/85">
+          Data here comes from the National Weather Service & Aviation Weather Center.
+        </p>
+
+        <div className="flex items-baseline gap-1 whitespace-nowrap">
+          <span className="font-sans font-light text-base text-white">Built by</span>
+          <a
+            href="https://x.com/rywigs"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-serif font-bold text-base text-cream hover:text-white transition-colors"
+          >
+            @rywigs
+          </a>
+        </div>
+      </div>
+
       {/* Large Desktop (XL+): Centered with right-aligned credits */}
       {/* Data attribution: Didot Regular 24pt, centered */}
       {/* Built by: Gotham Book 24pt, @rywigs: Didot Bold 24pt cream */}
-      <div className="hidden xl:flex items-center justify-center">
+      <div className="hidden xl:flex items-center justify-center relative">
         {/* Center - Data attribution */}
         <p className="font-serif italic text-xl text-white/85 text-center">
           Data here comes from the National Weather Service & Aviation Weather Center.
         </p>
 
-        {/* Right - Credits on same line */}
-        <div className="absolute right-8 sm:right-12 lg:right-24 flex items-baseline gap-1 whitespace-nowrap">
+        {/* Right - Credits on same line, aligned with content grid */}
+        <div className="absolute right-0 flex items-baseline gap-1 whitespace-nowrap">
           <span className="font-sans font-light text-xl text-white">Built by</span>
           <a
             href="https://x.com/rywigs"
