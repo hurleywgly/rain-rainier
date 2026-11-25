@@ -21,6 +21,11 @@ const MEMORY_CACHE_TTL_MS = 60 * 1000; // 1 minute in-memory cache (matches rout
 let cachedWeather: { data: WeatherData; expiresAt: number } | null = null;
 let inFlightWeather: Promise<WeatherData> | null = null;
 
+export function clearWeatherCache(): void {
+  cachedWeather = null;
+  inFlightWeather = null;
+}
+
 // ============================================================================
 // UTILITIES
 // ============================================================================
@@ -104,6 +109,48 @@ async function fetchWithTimeout(
 // MAIN FUNCTION
 // ============================================================================
 
+function hasUsableWeatherData(params: WeatherParameters): boolean {
+  return (
+    params.temperature !== null ||
+    params.visibilityMiles !== null ||
+    params.cloudCeilingFt !== null ||
+    params.cloudCoverPct !== null ||
+    params.hasPrecipitation !== null ||
+    params.humidityPct !== null ||
+    params.weatherDescription !== null
+  );
+}
+
+export interface WeatherHttpResponse {
+  status: number;
+  headers: Record<string, string>;
+  body: WeatherData;
+}
+
+export async function buildWeatherHttpResponse(
+  cacheSeconds: number = 60
+): Promise<WeatherHttpResponse> {
+  const weatherData = await getWeatherData();
+
+  if (weatherData.dataStatus === 'error' || weatherData.state === null) {
+    return {
+      status: 503,
+      headers: {
+        'Cache-Control': 'no-store',
+      },
+      body: weatherData,
+    };
+  }
+
+  return {
+    status: 200,
+    headers: {
+      'Cache-Control': `public, s-maxage=${cacheSeconds}, stale-while-revalidate=${cacheSeconds * 2}`,
+    },
+    body: weatherData,
+  };
+}
+
 export async function getWeatherData(): Promise<WeatherData> {
   const now = Date.now();
   if (cachedWeather && now < cachedWeather.expiresAt) {
@@ -115,17 +162,18 @@ export async function getWeatherData(): Promise<WeatherData> {
   }
 
   inFlightWeather = (async (): Promise<WeatherData> => {
-    const dataStatus: DataStatus = 'fresh';
-
     try {
       // Step 1: Fetch weather data from NWS and METAR in parallel
       const weatherData = await fetchWeatherData();
 
-      // Check if we got any data
-      const hasData = weatherData.nws_observation !== null || weatherData.metar !== null;
-      if (!hasData) {
+      // Step 2: Extract parameters
+      const params = extractParameters(weatherData);
+
+      // If neither NWS nor METAR yielded any usable weather fields (including empty [] or [{}]),
+      // report unavailable error status with explicit null state and readings — never DRY / fresh / 0%.
+      if (!hasUsableWeatherData(params)) {
         return {
-          state: 'DRY',
+          state: null,
           temperature: null,
           feelsLike: null,
           precipitationChance: null,
@@ -135,9 +183,6 @@ export async function getWeatherData(): Promise<WeatherData> {
         };
       }
 
-      // Step 2: Extract parameters
-      const params = extractParameters(weatherData);
-
       // Step 3: Determine weather state
       const state = determineWeatherState(params);
 
@@ -146,10 +191,11 @@ export async function getWeatherData(): Promise<WeatherData> {
         state,
         temperature: params.temperature,
         feelsLike: params.feelsLike,
-        precipitationChance: params.hasPrecipitation ? 100 : 0,
+        precipitationChance:
+          params.hasPrecipitation === null ? null : params.hasPrecipitation ? 100 : 0,
         visibility: params.visibilityMiles,
         timestamp: new Date().toISOString(),
-        dataStatus,
+        dataStatus: 'fresh',
       };
 
       cachedWeather = {
@@ -160,9 +206,9 @@ export async function getWeatherData(): Promise<WeatherData> {
       return result;
     } catch (error) {
       console.error('Error fetching weather data:', error);
-      // Return fallback data with error status and explicit null readings
+      // Return fallback data with error status and explicit null state & readings
       return {
-        state: 'DRY',
+        state: null,
         temperature: null,
         feelsLike: null,
         precipitationChance: null,
@@ -240,7 +286,7 @@ export function extractParameters(weatherData: WeatherFetchResult): WeatherParam
     visibilityMiles: null,
     cloudCeilingFt: null,
     cloudCoverPct: null,
-    hasPrecipitation: false,
+    hasPrecipitation: null,
     humidityPct: null,
     weatherDescription: null,
     temperature: null,
@@ -270,13 +316,13 @@ export function extractParameters(weatherData: WeatherFetchResult): WeatherParam
     }
 
     // Cloud layers
-    if (Array.isArray(nws.cloudLayers)) {
+    if (Array.isArray(nws.cloudLayers) && nws.cloudLayers.length > 0) {
       params.cloudCeilingFt = findCloudCeiling(nws.cloudLayers);
       params.cloudCoverPct = calculateCloudCover(nws.cloudLayers);
     }
 
     // Precipitation
-    if (nws.textDescription) {
+    if (typeof nws.textDescription === 'string' && nws.textDescription.trim().length > 0) {
       params.hasPrecipitation = detectPrecipitation(nws.textDescription);
       params.weatherDescription = nws.textDescription;
     }
@@ -291,36 +337,53 @@ export function extractParameters(weatherData: WeatherFetchResult): WeatherParam
   if (weatherData.metar && Array.isArray(weatherData.metar) && weatherData.metar.length > 0) {
     const metar = weatherData.metar[0];
 
-    // Visibility (statute miles; handles numbers, "10+", fractions, and 0)
-    const metarVisib = parseMETARVisibility(metar.visib);
-    if (metarVisib !== null) {
-      params.visibilityMiles = metarVisib;
-    }
-
-    // Fallback to METAR temperature only if NWS temperature was unavailable,
-    // keeping temperature and feelsLike sourced from the same observation
-    if (params.temperature === null && isFiniteNumber(metar.temp)) {
-      params.temperature = celsiusToFahrenheit(metar.temp);
-      params.feelsLike = params.temperature;
-    }
-
-    // Cloud ceiling
-    if (Array.isArray(metar.clouds)) {
-      params.cloudCeilingFt = parseMETARCeiling(metar.clouds);
-      params.cloudCoverPct = parseMETARCloudCover(metar.clouds);
-    }
-
-    // Precipitation (do not let non-precip wxString like "BR"/"FG" clear NWS rain)
-    if (metar.wxString && detectMETARPrecipitation(metar.wxString)) {
-      params.hasPrecipitation = true;
-      if (!params.weatherDescription) {
-        params.weatherDescription = metar.wxString;
+    if (metar && typeof metar === 'object') {
+      // Visibility (statute miles; handles numbers, "10+", fractions, and 0)
+      const metarVisib = parseMETARVisibility(metar.visib);
+      if (metarVisib !== null) {
+        params.visibilityMiles = metarVisib;
       }
-    }
 
-    // Humidity
-    if (isFiniteNumber(metar.relh)) {
-      params.humidityPct = metar.relh;
+      // Fallback to METAR temperature only if NWS temperature was unavailable,
+      // keeping temperature and feelsLike sourced from the same observation
+      if (params.temperature === null && isFiniteNumber(metar.temp)) {
+        params.temperature = celsiusToFahrenheit(metar.temp);
+        params.feelsLike = params.temperature;
+      }
+
+      // Cloud ceiling & cover (ignore empty clouds array when the rest of the METAR is unusable)
+      const hasOtherMetarSignal =
+        metarVisib !== null ||
+        isFiniteNumber(metar.temp) ||
+        isFiniteNumber(metar.relh) ||
+        (typeof metar.wxString === 'string' && metar.wxString.trim().length > 0) ||
+        (typeof metar.rawOb === 'string' && metar.rawOb.trim().length > 0);
+
+      if (Array.isArray(metar.clouds) && (metar.clouds.length > 0 || hasOtherMetarSignal)) {
+        params.cloudCeilingFt = parseMETARCeiling(metar.clouds);
+        params.cloudCoverPct = parseMETARCloudCover(metar.clouds);
+      }
+
+      // Precipitation (do not let non-precip wxString like "BR"/"FG" clear NWS rain,
+      // and only treat missing wxString as dry when METAR contains a real wx/rawOb observation)
+      if (typeof metar.wxString === 'string' && detectMETARPrecipitation(metar.wxString)) {
+        params.hasPrecipitation = true;
+        if (!params.weatherDescription) {
+          params.weatherDescription = metar.wxString;
+        }
+      } else if (
+        params.hasPrecipitation === null &&
+        hasOtherMetarSignal &&
+        ((typeof metar.rawOb === 'string' && metar.rawOb.trim().length > 0) ||
+          'wxString' in metar)
+      ) {
+        params.hasPrecipitation = false;
+      }
+
+      // Humidity
+      if (isFiniteNumber(metar.relh)) {
+        params.humidityPct = metar.relh;
+      }
     }
   }
 
@@ -377,8 +440,9 @@ export function parseMETARCeiling(clouds: METARCloud[]): number | null {
 
   for (const cloud of clouds) {
     const cover = cloud.cover || '';
-    if ((cover === 'BKN' || cover === 'OVC') && isFiniteNumber(cloud.base)) {
-      const baseFt = cloud.base * 100; // Base is in hundreds of feet AGL
+    // Aviation Weather Center METAR JSON already provides `base` in feet AGL (e.g. BKN032 -> 3200)
+    if ((cover === 'BKN' || cover === 'OVC') && isFiniteNumber(cloud.base) && cloud.base >= 0) {
+      const baseFt = cloud.base;
       if (ceilingFt === null || baseFt < ceilingFt) {
         ceilingFt = baseFt;
       }
@@ -467,11 +531,17 @@ export function decisionTreeEvaluation(params: WeatherParameters): { isVisible: 
     };
   }
 
-  // Check for precipitation (critical: None)
-  if (hasPrecipitation) {
+  // Check for precipitation (critical: confirmed None)
+  if (hasPrecipitation === true) {
     return {
       isVisible: false,
       reason: 'Active precipitation obscuring view',
+    };
+  }
+  if (hasPrecipitation === null) {
+    return {
+      isVisible: false,
+      reason: 'Precipitation status unknown',
     };
   }
 
@@ -551,7 +621,8 @@ export function scoreCloudCover(cloudCoverPct: number | null): number {
   return 0;
 }
 
-export function scorePrecipitation(hasPrecipitation: boolean): number {
+export function scorePrecipitation(hasPrecipitation: boolean | null): number {
+  if (hasPrecipitation === null) return 50;
   return hasPrecipitation ? 0 : 100;
 }
 
@@ -575,7 +646,7 @@ function getStatusText(score: number): string {
 
 export function determineWeatherState(params: WeatherParameters): WeatherState {
   // Priority 1 & 2: Active precipitation
-  if (params.hasPrecipitation) {
+  if (params.hasPrecipitation === true) {
     if (params.temperature !== null) {
       // Priority 1: Snowing (precipitation + temp <= 32°F)
       if (params.temperature <= 32) {
@@ -589,10 +660,12 @@ export function determineWeatherState(params: WeatherParameters): WeatherState {
     return isSnowWeatherDescription(params.weatherDescription) ? 'SNOWING' : 'RAINING';
   }
 
-  // Priority 3: Rainier Out (no precipitation + high visibility score)
-  const visibilityResult = evaluateRainierVisibility(params);
-  if (visibilityResult.isVisible) {
-    return 'RAINIER_OUT';
+  // Priority 3: Rainier Out (confirmed no precipitation + high visibility score)
+  if (params.hasPrecipitation === false) {
+    const visibilityResult = evaluateRainierVisibility(params);
+    if (visibilityResult.isVisible) {
+      return 'RAINIER_OUT';
+    }
   }
 
   // Priority 4: Dry/Overcast (default)

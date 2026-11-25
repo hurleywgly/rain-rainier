@@ -6,11 +6,14 @@ import type { WeatherFetchResult, WeatherParameters } from '../types/weather.ts'
 import {
   VISIBILITY_THRESHOLDS,
   VISIBILITY_WEIGHTS,
+  buildWeatherHttpResponse,
+  clearWeatherCache,
   decisionTreeEvaluation,
   determineWeatherState,
   evaluateRainierVisibility,
   extractParameters,
   findCloudCeiling,
+  getWeatherData,
   parseMETARCeiling,
   parseMETARVisibility,
   scoreCeiling,
@@ -345,6 +348,42 @@ describe('Parameter extraction & source consistency', () => {
     assert.equal(findCloudCeiling([{ amount: 'OVC', base: { value: 0 } }]), 0);
     assert.equal(parseMETARCeiling([{ cover: 'OVC', base: 0 }]), 0);
     assert.equal(parseMETARCeiling([{ cover: 'OVC', base: null }]), null);
+
+    // AWC METAR JSON already returns base in feet AGL (e.g. BKN032 arrives as base: 3200, NOT 32)
+    assert.equal(parseMETARCeiling([{ cover: 'BKN', base: 3200 }]), 3200);
+    assert.equal(
+      parseMETARCeiling([
+        { cover: 'FEW', base: 1800 },
+        { cover: 'BKN', base: 3200 },
+        { cover: 'OVC', base: 6500 },
+      ]),
+      3200
+    );
+    assert.equal(parseMETARCeiling([{ cover: 'BKN', base: 15000 }]), 15000);
+  });
+
+  it('rejects Rainier visibility when AWC METAR reports a low BKN032 (3,200 ft) ceiling', () => {
+    const fetchResult: WeatherFetchResult = {
+      timestamp: '2026-01-15T18:00:00Z',
+      nws_observation: null,
+      metar: [
+        {
+          icaoId: 'KSEA',
+          rawOb: 'KSEA 151753Z 18006KT 10SM BKN032 11/06 A3012',
+          temp: 11,
+          visib: '10+',
+          wxString: null,
+          relh: 62,
+          clouds: [{ cover: 'BKN', base: 3200 }],
+        },
+      ],
+    };
+
+    const params = extractParameters(fetchResult);
+    assert.equal(params.cloudCeilingFt, 3200);
+    assert.equal(params.hasPrecipitation, false);
+    assert.equal(evaluateRainierVisibility(params).isVisible, false);
+    assert.equal(determineWeatherState(params), 'DRY');
   });
 
   it('does not let non-precipitating METAR wxString clear NWS precipitation', () => {
@@ -361,10 +400,133 @@ describe('Parameter extraction & source consistency', () => {
           cloudLayers: [{ amount: 'OVC', base: { value: 500 } }],
         },
       },
-      metar: [{ wxString: 'BR', visib: '3', clouds: [{ cover: 'OVC', base: 15 }] }],
+      metar: [{ wxString: 'BR', visib: '3', clouds: [{ cover: 'OVC', base: 1500 }] }],
     };
 
     const params = extractParameters(fetchResult);
     assert.equal(params.hasPrecipitation, true);
+  });
+});
+
+describe('API-level handling of empty, unusable, and partial responses', () => {
+  const originalFetch = globalThis.fetch;
+
+  async function withMockFetch(
+    handler: (url: string) => Promise<Response>,
+    fn: () => Promise<void>
+  ) {
+    clearWeatherCache();
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return handler(url);
+    }) as typeof fetch;
+
+    try {
+      await fn();
+    } finally {
+      globalThis.fetch = originalFetch;
+      clearWeatherCache();
+    }
+  }
+
+  it('returns 503 error (not DRY / fresh / 0%) when NWS fails and METAR is empty []', async () => {
+    await withMockFetch(
+      async (url) => {
+        if (url.includes('api.weather.gov')) {
+          return new Response('Service Unavailable', { status: 503 });
+        }
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+      async () => {
+        const res = await buildWeatherHttpResponse(60);
+        assert.equal(res.status, 503);
+        assert.equal(res.headers['Cache-Control'], 'no-store');
+        assert.equal(res.body.dataStatus, 'error');
+        assert.equal(res.body.state, null);
+        assert.equal(res.body.precipitationChance, null);
+        assert.equal(res.body.temperature, null);
+        assert.equal(res.body.visibility, null);
+      }
+    );
+  });
+
+  it('returns 503 error (not DRY / fresh / 0%) when NWS fails and METAR is unusable [{}]', async () => {
+    await withMockFetch(
+      async (url) => {
+        if (url.includes('api.weather.gov')) {
+          throw new Error('NWS network failure');
+        }
+        return new Response(JSON.stringify([{ clouds: [] }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+      async () => {
+        const res = await buildWeatherHttpResponse(60);
+        assert.equal(res.status, 503);
+        assert.equal(res.headers['Cache-Control'], 'no-store');
+        assert.equal(res.body.dataStatus, 'error');
+        assert.equal(res.body.state, null);
+        assert.equal(res.body.precipitationChance, null);
+      }
+    );
+  });
+
+  it('keeps precipitationChance null (not 0%) on partial NWS response missing textDescription', async () => {
+    await withMockFetch(
+      async (url) => {
+        if (url.includes('api.weather.gov')) {
+          return new Response(
+            JSON.stringify({
+              properties: {
+                temperature: { value: 10 },
+                windChill: { value: null },
+                heatIndex: { value: null },
+                visibility: { value: 16093.4 },
+                relativeHumidity: { value: 60 },
+                textDescription: null,
+                cloudLayers: null,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response('Upstream error', { status: 502 });
+      },
+      async () => {
+        const res = await buildWeatherHttpResponse(60);
+        assert.equal(res.status, 200);
+        assert.equal(res.body.temperature, 50);
+        assert.equal(res.body.feelsLike, 50);
+        assert.equal(res.body.precipitationChance, null);
+        // Must not claim RAINIER_OUT when precipitation status is unknown
+        assert.equal(res.body.state, 'DRY');
+      }
+    );
+  });
+
+  it('keeps precipitationChance null on partial METAR response lacking wxString/rawOb', async () => {
+    await withMockFetch(
+      async (url) => {
+        if (url.includes('api.weather.gov')) {
+          return new Response('Error', { status: 500 });
+        }
+        return new Response(JSON.stringify([{ temp: 12 }]), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      },
+      async () => {
+        const data = await getWeatherData();
+        assert.equal(data.dataStatus, 'fresh');
+        assert.equal(data.temperature, 53.6);
+        assert.equal(data.feelsLike, 53.6);
+        assert.equal(data.precipitationChance, null);
+        assert.equal(data.visibility, null);
+      }
+    );
   });
 });

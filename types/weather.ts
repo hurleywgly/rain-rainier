@@ -9,7 +9,7 @@ export function isWeatherState(value: string): value is WeatherState {
 export type DataStatus = 'fresh' | 'stale' | 'error';
 
 export interface WeatherData {
-  state: WeatherState;
+  state: WeatherState | null;
   temperature: number | null;
   feelsLike: number | null;
   precipitationChance: number | null;
@@ -22,7 +22,7 @@ export interface WeatherParameters {
   visibilityMiles: number | null;
   cloudCeilingFt: number | null;
   cloudCoverPct: number | null;
-  hasPrecipitation: boolean;
+  hasPrecipitation: boolean | null;
   humidityPct: number | null;
   weatherDescription: string | null;
   temperature: number | null;
@@ -65,6 +65,8 @@ export interface NWSObservation {
 
 // METAR API response types
 export interface METARResponse {
+  icaoId?: string | null;
+  rawOb?: string | null;
   temp?: number | null;
   visib?: string | number | null;
   clouds?: METARCloud[] | null;

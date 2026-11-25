@@ -249,6 +249,48 @@
   }
 }
 
+/* Compact single-row layout for short landscape viewports (e.g. 667x375 phones) */
+@media (max-height: 500px) and (min-width: 500px) {
+  .short-landscape-container {
+    padding-top: 1.25rem !important;
+    padding-bottom: 3.25rem !important;
+  }
+  .short-landscape-city {
+    font-size: 2rem !important;
+  }
+  .short-landscape-state {
+    font-size: 2.75rem !important;
+    margin-top: 0.125rem !important;
+  }
+  .short-landscape-status {
+    margin-bottom: 0.5rem !important;
+  }
+  .short-landscape-rule {
+    margin-bottom: 0.75rem !important;
+  }
+  .short-landscape-metrics {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    gap: 1.75rem !important;
+    max-width: none !important;
+    margin-bottom: 0.5rem !important;
+  }
+  .short-landscape-secondary {
+    display: contents !important;
+  }
+  .short-landscape-metrics span.font-medium {
+    font-size: 2rem !important;
+  }
+  .short-landscape-metrics span.font-light {
+    font-size: 1.125rem !important;
+  }
+  .short-landscape-metrics div.font-serif {
+    font-size: 0.9375rem !important;
+    margin-bottom: 0.25rem !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

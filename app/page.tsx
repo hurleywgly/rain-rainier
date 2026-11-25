@@ -121,7 +121,7 @@ function WeatherHome() {
     return <LoadingState />;
   }
 
-  if (error || !weatherData) {
+  if (error || !weatherData || !weatherData.state) {
     return (
       <main className="fixed inset-0 flex items-center justify-center bg-[radial-gradient(120%_90%_at_20%_0%,#3b4654_0%,#1c222b_55%,#12161c_100%)]">
         <div className="text-center space-y-4 px-6 animate-rise" role="alert">

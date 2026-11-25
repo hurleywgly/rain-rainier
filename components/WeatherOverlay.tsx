@@ -77,14 +77,14 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
           </>
         ) : (
           <span
-            aria-label="Unavailable"
             className={`font-sans font-light leading-none text-white/60 ${
               hero
                 ? 'text-[76px] min-[390px]:text-[80px] sm:text-5xl md:text-[56px] xl:text-[64px]'
                 : 'text-3xl min-[390px]:text-4xl sm:text-5xl md:text-[56px] xl:text-[64px]'
             }`}
           >
-            —
+            <span aria-hidden="true">—</span>
+            <span className="sr-only">{label} unavailable</span>
           </span>
         )}
       </div>
@@ -96,7 +96,8 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
   const timeAgo = useMemo(() => getTimeAgo(data.timestamp), [data.timestamp]);
   const isStale = data.dataStatus === 'stale';
   const isError = data.dataStatus === 'error';
-  const theme = seasonThemes[data.state];
+  const state = data.state ?? 'DRY';
+  const theme = seasonThemes[state];
 
   const themeVars = {
     '--season-accent': theme.accent,
@@ -105,24 +106,24 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
 
   return (
     <div
-      className="relative z-10 flex flex-col h-full w-full max-w-full overflow-x-clip px-6 sm:px-10 md:px-14 lg:px-20 xl:px-36 pt-16 sm:pt-14 md:pt-16 lg:pt-14 xl:pt-24 pb-24 xl:pb-28"
+      className="short-landscape-container relative z-10 flex flex-col h-full w-full max-w-full overflow-x-clip px-6 sm:px-10 md:px-14 lg:px-20 xl:px-36 pt-16 sm:pt-14 md:pt-16 lg:pt-14 xl:pt-24 pb-24 xl:pb-28"
       style={themeVars}
     >
       {/* Main headline - upper left */}
       {/* Monotonic fluid scale across mobile, tablet portrait/landscape, and desktop */}
       <h1
-        key={data.state}
+        key={state}
         aria-live="polite"
-        className="font-serif font-bold text-cream leading-[0.92] tracking-[-0.048em] season-headline -ml-[0.025em]"
+        className="short-landscape-headline font-serif font-bold text-cream leading-[0.92] tracking-[-0.048em] season-headline -ml-[0.025em]"
       >
-        <span className="block text-[clamp(42px,11.5vw,48px)] sm:text-[clamp(56px,7.5vw,76px)] md:text-[clamp(68px,7.5vw,84px)] lg:text-[clamp(76px,7vw,120px)] animate-rise">
+        <span className="short-landscape-city block text-[clamp(42px,11.5vw,48px)] sm:text-[clamp(56px,7.5vw,76px)] md:text-[clamp(68px,7.5vw,84px)] lg:text-[clamp(76px,7vw,120px)] animate-rise">
           Seattle,
         </span>
         <span
-          className="block text-[clamp(50px,14.5vw,64px)] sm:text-[clamp(68px,9.5vw,88px)] md:text-[clamp(80px,9.8vw,104px)] lg:text-[clamp(96px,9.8vw,180px)] xl:text-[clamp(112px,10.5vw,180px)] mt-1.5 sm:mt-2 animate-rise"
+          className="short-landscape-state block text-[clamp(50px,14.5vw,64px)] sm:text-[clamp(68px,9.5vw,88px)] md:text-[clamp(80px,9.8vw,104px)] lg:text-[clamp(96px,9.8vw,180px)] xl:text-[clamp(112px,10.5vw,180px)] mt-1.5 sm:mt-2 animate-rise"
           style={{ animationDelay: '40ms' }}
         >
-          {stateTextMap[data.state]}
+          {stateTextMap[state]}
         </span>
       </h1>
 
@@ -131,7 +132,7 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
 
       {/* Status line: freshness + any data warning */}
       <div
-        className="mb-4 sm:mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-sans font-light text-xs sm:text-[13px] tracking-[0.03em] text-white/75 animate-rise"
+        className="short-landscape-status mb-4 sm:mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-sans font-light text-xs sm:text-[13px] tracking-[0.03em] text-white/75 animate-rise"
         style={{ animationDelay: '70ms' }}
       >
         <span className="inline-flex items-center gap-2">
@@ -158,8 +159,8 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
 
       {/* Hairline rule in the season's accent — draws smoothly from left */}
       <div
-        key={`rule-${data.state}`}
-        className="h-px w-full max-w-5xl mb-6 sm:mb-7 xl:mb-8 origin-left animate-rule-reveal"
+        key={`rule-${state}`}
+        className="short-landscape-rule h-px w-full max-w-5xl mb-6 sm:mb-7 xl:mb-8 origin-left animate-rule-reveal"
         style={{
           animationDelay: '90ms',
           background: `linear-gradient(90deg, ${theme.accent} 0%, ${theme.accent}55 38%, transparent 100%)`,
@@ -170,12 +171,13 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
       {/* Weather data - bottom left */}
       {/* Mobile (<640px): Hero Temp + Row of 3 */}
       {/* Tablet Portrait (640-1023px): Balanced 2x2 grid */}
+      {/* Short Landscape (<=500px tall): Compact 4-across row */}
       {/* Tablet Landscape & Desktop (1024px+): Horizontal row of all 4 */}
-      <div className="flex flex-col sm:grid sm:grid-cols-2 sm:max-w-lg md:max-w-xl lg:max-w-none lg:flex lg:flex-row lg:items-end gap-6 sm:gap-x-12 sm:gap-y-6 md:gap-x-16 md:gap-y-7 lg:gap-10 xl:gap-16 mb-6 xl:mb-10">
+      <div className="short-landscape-metrics flex flex-col sm:grid sm:grid-cols-2 sm:max-w-lg md:max-w-xl lg:max-w-none lg:flex lg:flex-row lg:items-end gap-6 sm:gap-x-12 sm:gap-y-6 md:gap-x-16 md:gap-y-7 lg:gap-10 xl:gap-16 mb-6 xl:mb-10">
         <Metric label="Temperature" value={data.temperature} unit="°" hero delay={100} />
 
         {/* Secondary Metrics Container - Row on Mobile, flattened on Tablet/Desktop */}
-        <div className="flex flex-row justify-between sm:contents gap-3">
+        <div className="short-landscape-secondary flex flex-row justify-between sm:contents gap-3">
           <Metric label="Feels Like" value={data.feelsLike} unit="°" delay={130} />
           <Metric
             label="Precipitation"

@@ -1,17 +1,16 @@
 import { NextResponse } from 'next/server';
-import { getWeatherData } from '@/lib/weather-service';
+import { buildWeatherHttpResponse } from '@/lib/weather-service';
 
 export const revalidate = 60; // Next requires a statically analyzable literal.
 const CACHE_SECONDS = revalidate;
 
 export async function GET() {
   try {
-    const weatherData = await getWeatherData();
+    const { status, headers, body } = await buildWeatherHttpResponse(CACHE_SECONDS);
 
-    return NextResponse.json(weatherData, {
-      headers: {
-        'Cache-Control': `public, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${CACHE_SECONDS * 2}`,
-      },
+    return NextResponse.json(body, {
+      status,
+      headers,
     });
   } catch (error) {
     console.error('Weather API error:', error);

@@ -106,12 +106,26 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
     const handleTimeA = () => onTimeUpdate(0);
     const handleTimeB = () => onTimeUpdate(1);
 
+    // Fallback when a clip is too short to crossfade or a backgrounded tab skips the seam window.
+    const handleEnded = (deckIndex: 0 | 1) => {
+      if (activeDeckRef.current !== deckIndex || crossfadingRef.current) return;
+      const current = deckIndex === 0 ? deckA : deckB;
+      current.currentTime = 0;
+      current.play().catch(() => {});
+    };
+    const handleEndedA = () => handleEnded(0);
+    const handleEndedB = () => handleEnded(1);
+
     deckA.addEventListener('timeupdate', handleTimeA);
     deckB.addEventListener('timeupdate', handleTimeB);
+    deckA.addEventListener('ended', handleEndedA);
+    deckB.addEventListener('ended', handleEndedB);
 
     return () => {
       deckA.removeEventListener('timeupdate', handleTimeA);
       deckB.removeEventListener('timeupdate', handleTimeB);
+      deckA.removeEventListener('ended', handleEndedA);
+      deckB.removeEventListener('ended', handleEndedB);
       if (pauseTimerRef.current !== null) {
         window.clearTimeout(pauseTimerRef.current);
       }
@@ -152,7 +166,8 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
           }}
         />
 
-        {/* Dual-deck video loop: optical dissolve across loop boundaries with zero poster bleed */}
+        {/* Dual-deck video loop: no native loop attribute so outgoing deck never wraps mid-dissolve,
+            and decks only reveal via onPlaying so refused autoplay (e.g. iOS Low Power Mode) keeps the poster visible. */}
         {!reducedMotion && (
           <>
             <video
@@ -163,12 +178,11 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
                 filter: theme.filter,
               }}
               autoPlay
-              loop
               muted
               playsInline
               preload="metadata"
               poster={theme.poster}
-              onCanPlay={() => setDeckReady(prev => [true, prev[1]])}
+              onPlaying={() => setDeckReady(prev => [true, prev[1]])}
             >
               <source src={theme.video} type="video/mp4" />
             </video>
@@ -180,12 +194,11 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
                 objectPosition: theme.posterPosition,
                 filter: theme.filter,
               }}
-              loop
               muted
               playsInline
               preload="none"
               poster={theme.poster}
-              onCanPlay={() => setDeckReady(prev => [prev[0], true])}
+              onPlaying={() => setDeckReady(prev => [prev[0], true])}
             >
               <source src={theme.video} type="video/mp4" />
             </video>
@@ -227,35 +240,45 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
 export function BackgroundVideo({ state }: BackgroundVideoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const [activeState, setActiveState] = useState<WeatherState>(state);
+  const prevStateRef = useRef<WeatherState>(state);
   const [outgoingState, setOutgoingState] = useState<WeatherState | null>(null);
 
   useSubtleParallax(containerRef);
 
   useEffect(() => {
-    if (state === activeState) return;
+    const prev = prevStateRef.current;
+    if (state === prev) return;
+    prevStateRef.current = state;
 
     if (reducedMotion) {
       setOutgoingState(null);
-      setActiveState(state);
       return;
     }
 
-    setOutgoingState(activeState);
-    setActiveState(state);
+    setOutgoingState(prev);
+  }, [state, reducedMotion]);
+
+  // Dedicated cleanup timer keyed only on outgoingState so changing state
+  // never cancels the unmount of the previous scene's video and canvas layers.
+  useEffect(() => {
+    if (!outgoingState) return;
+    if (reducedMotion) {
+      setOutgoingState(null);
+      return;
+    }
 
     const timer = window.setTimeout(() => {
       setOutgoingState(null);
     }, STATE_CROSSFADE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [state, activeState, reducedMotion]);
+  }, [outgoingState, reducedMotion]);
 
   return (
     <div
       ref={containerRef}
       className="fixed inset-0 z-0 isolate w-full h-full overflow-hidden"
-      style={{ backgroundColor: seasonThemes[activeState].base }}
+      style={{ backgroundColor: seasonThemes[state].base }}
       aria-hidden="true"
     >
       {outgoingState && (
@@ -271,8 +294,8 @@ export function BackgroundVideo({ state }: BackgroundVideoProps) {
 
       <div className="absolute inset-0 z-10">
         <SceneLayer
-          key={`in-${activeState}`}
-          state={activeState}
+          key={`in-${state}`}
+          state={state}
           isIncoming={outgoingState !== null}
           reducedMotion={reducedMotion}
         />
