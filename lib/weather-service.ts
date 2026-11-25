@@ -387,14 +387,15 @@ function detectPrecipitation(description: string): boolean {
 
 // ============================================================================
 // MOUNT RAINIER VISIBILITY LOGIC
-// Thresholds and weights aligned with Documents/parameter_thresholds.csv
+// Tuned production thresholds from PR #2 (origin/main), derived from
+// Documents/parameter_thresholds.csv & Documents/mount_rainier_visibility_implementation.txt
 // ============================================================================
 
 export const VISIBILITY_THRESHOLDS = {
   visibilityMiles: { criticalMin: 10, optimalMin: 10 },
-  cloudCeilingFt: { criticalGt: 12000, optimalGt: 15000 },
-  cloudCoverPct: { criticalLt: 40, optimalLt: 25 },
-  humidityPct: { criticalLt: 70, optimalLt: 60 },
+  cloudCeilingFt: { criticalMin: 12000, optimalMin: 14000 },
+  cloudCoverPct: { criticalMax: 75, optimalMax: 25 },
+  humidityPct: { optimalLt: 70, moderateLt: 85 },
   minConfidenceScore: 70,
 } as const;
 
@@ -428,7 +429,7 @@ export function evaluateRainierVisibility(params: WeatherParameters): Visibility
 export function decisionTreeEvaluation(params: WeatherParameters): { isVisible: boolean; reason: string } {
   const { visibilityMiles, cloudCeilingFt, hasPrecipitation, cloudCoverPct } = params;
 
-  // Check horizontal visibility (critical: >= 10 miles)
+  // Check horizontal visibility (PR #2 tuned: >= 10 miles)
   if (
     visibilityMiles === null ||
     visibilityMiles < VISIBILITY_THRESHOLDS.visibilityMiles.criticalMin
@@ -447,25 +448,25 @@ export function decisionTreeEvaluation(params: WeatherParameters): { isVisible: 
     };
   }
 
-  // Check cloud ceiling (critical: > 12,000 ft AGL or clear)
+  // Check cloud ceiling (PR #2 tuned: >= 12,000 ft AGL or clear)
   if (
     cloudCeilingFt !== null &&
-    cloudCeilingFt <= VISIBILITY_THRESHOLDS.cloudCeilingFt.criticalGt
+    cloudCeilingFt < VISIBILITY_THRESHOLDS.cloudCeilingFt.criticalMin
   ) {
     return {
       isVisible: false,
-      reason: `Cloud ceiling too low (${cloudCeilingFt.toFixed(0)} ft <= 12,000 ft required)`,
+      reason: `Cloud ceiling too low (${cloudCeilingFt.toFixed(0)} ft < 12,000 ft required)`,
     };
   }
 
-  // Check cloud cover (critical: < 40%)
+  // Check cloud cover (PR #2 tuned: <= 75%)
   if (
     cloudCoverPct !== null &&
-    cloudCoverPct >= VISIBILITY_THRESHOLDS.cloudCoverPct.criticalLt
+    cloudCoverPct > VISIBILITY_THRESHOLDS.cloudCoverPct.criticalMax
   ) {
     return {
       isVisible: false,
-      reason: `Heavy cloud cover (${cloudCoverPct.toFixed(0)}% >= ${VISIBILITY_THRESHOLDS.cloudCoverPct.criticalLt}%)`,
+      reason: `Heavy cloud cover (${cloudCoverPct.toFixed(0)}% > ${VISIBILITY_THRESHOLDS.cloudCoverPct.criticalMax}%)`,
     };
   }
 
@@ -496,7 +497,7 @@ export function scoringEvaluation(params: WeatherParameters): { score: number; b
   };
 }
 
-// Scoring functions (aligned with Documents/parameter_thresholds.csv)
+// Scoring functions (PR #2 tuned production thresholds)
 export function scoreVisibility(visibilityMiles: number | null): number {
   if (visibilityMiles === null) return 50;
   if (visibilityMiles >= VISIBILITY_THRESHOLDS.visibilityMiles.optimalMin) return 100;
@@ -507,9 +508,9 @@ export function scoreVisibility(visibilityMiles: number | null): number {
 }
 
 export function scoreCeiling(ceilingFt: number | null): number {
-  if (ceilingFt === null) return 100; // No ceiling = clear (optimal)
-  if (ceilingFt > VISIBILITY_THRESHOLDS.cloudCeilingFt.optimalGt) return 100;
-  if (ceilingFt > VISIBILITY_THRESHOLDS.cloudCeilingFt.criticalGt) return 75;
+  if (ceilingFt === null) return 100; // No ceiling = clear
+  if (ceilingFt >= VISIBILITY_THRESHOLDS.cloudCeilingFt.optimalMin) return 100;
+  if (ceilingFt >= 11500) return 70;
   if (ceilingFt >= 8000) return 40;
   if (ceilingFt >= 5000) return 20;
   return 0;
@@ -517,9 +518,9 @@ export function scoreCeiling(ceilingFt: number | null): number {
 
 export function scoreCloudCover(cloudCoverPct: number | null): number {
   if (cloudCoverPct === null) return 50;
-  if (cloudCoverPct < VISIBILITY_THRESHOLDS.cloudCoverPct.optimalLt) return 100;
-  if (cloudCoverPct < VISIBILITY_THRESHOLDS.cloudCoverPct.criticalLt) return 60;
-  if (cloudCoverPct <= 75) return 30;
+  if (cloudCoverPct <= VISIBILITY_THRESHOLDS.cloudCoverPct.optimalMax) return 100;
+  if (cloudCoverPct <= 50) return 60;
+  if (cloudCoverPct <= VISIBILITY_THRESHOLDS.cloudCoverPct.criticalMax) return 30;
   return 0;
 }
 
@@ -530,8 +531,7 @@ export function scorePrecipitation(hasPrecipitation: boolean): number {
 export function scoreHumidity(humidityPct: number | null): number {
   if (humidityPct === null) return 50;
   if (humidityPct < VISIBILITY_THRESHOLDS.humidityPct.optimalLt) return 100;
-  if (humidityPct < VISIBILITY_THRESHOLDS.humidityPct.criticalLt) return 70;
-  if (humidityPct < 85) return 40;
+  if (humidityPct < VISIBILITY_THRESHOLDS.humidityPct.moderateLt) return 50;
   return 0;
 }
 

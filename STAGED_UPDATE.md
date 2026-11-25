@@ -28,20 +28,14 @@ Scope: Grounded in `rain-or-rainier-prd.md`, `PLAN.md`, `README.md`, `Documents/
 
 ---
 
-### 2. Align Visibility Thresholds with `Documents/parameter_thresholds.csv` & Add Automated Tests *(Implemented — commit `46f9141`)*
+### 2. Test Rainier Visibility Thresholds & Preserve PR #2 Production Tuning *(Implemented — commit `46f9141`, corrected in Round 2)*
 
 - **What:**
   - Export `VISIBILITY_THRESHOLDS`, `VISIBILITY_WEIGHTS`, and the pure extraction, decision-tree, scoring, and state-determination functions from `lib/weather-service.ts`.
-  - Reconcile threshold drift against `Documents/parameter_thresholds.csv` and `Documents/rainier_flowchart.png`:
-    - Cloud ceiling critical `> 12,000 ft` (strict `<= 12000` fails decision tree) and optimal `> 15,000 ft or clear` (`scoreCeiling` awards 100 above 15,000 ft or `null`).
-    - Cloud cover critical `< 40%` (`>= 40` fails decision tree — so `SCT` 37.5% passes while `BKN` 75% fails) and optimal `< 25%` (`scoreCloudCover` awards 100 below 25%).
-    - Relative humidity optimal `< 60%` (100), critical `< 70%` (70), `< 85%` (40), else 0.
-  - Add a zero-dependency test suite (`tests/weather-visibility.test.ts`, invoked via `npm test` using `node --test`) that parses `Documents/parameter_thresholds.csv` directly and verifies all 5 weights (35/30/20/10/5), critical/optimal boundaries, state priority, and parameter extraction edge cases.
-- **Why:**
-  - The repository had no automated tests (`package.json` had no `test` script; `PLAN.md:42` called for testing logic with mock data across all 4 states).
-  - `lib/weather-service.ts:360, 368, 420, 429, 441` had drifted from `Documents/parameter_thresholds.csv:2-6`, `Documents/complete_implementation_guide.txt:12-17`, and `Documents/rainier_flowchart.png`: notably allowing `cloudCoverPct` up to `75%` (`BKN` broken sky) and exact `12,000 ft` ceiling to pass as `RAINIER_OUT`, and awarding optimal scores at `>= 14,000 ft`, `<= 25%`, and `< 70%` humidity.
-  - Note: `Documents/mount_rainier_visibility_implementation.txt:272, 341, 357, 376` and `README.md:80` still reflect the older looser thresholds (`<= 75%` cloud cover), and `rain-or-rainier-prd.md:241, 247` lists `≤ 33°F` / `≥ 80%` vs `PLAN.md:22, 24` and `complete_implementation_guide.txt:104` (`≤ 32°F` / `≥ 70`). This commit uses `Documents/parameter_thresholds.csv` as the tested source of truth for parameter thresholds and preserves the `≤ 32°F` / `≥ 70` state cutoffs from `PLAN.md` and `complete_implementation_guide.txt`.
-- **Risk:** Low–Medium. Tightening cloud cover from `<= 75%` to `< 40%` eliminates `RAINIER_OUT` false positives on broken-sky (`BKN`) days, which matches the CSV and flowchart; still worth validating against real Ballard observations (`rain-or-rainier-prd.md:179`).
+  - Add a zero-dependency test suite (`tests/weather-visibility.test.ts`, invoked via `npm test` using `node --test`) verifying the 5 CSV parameter weights (35/30/20/10/5), PR #2's tuned production thresholds (`visibility >= 10 mi`, `cloudCeilingFt >= 12,000 ft` critical / `>= 14,000 ft` optimal, `cloudCoverPct <= 75%` critical / `<= 25%` optimal, `humidityPct < 70%` optimal / `< 85%` moderate), state priority, and parameter extraction edge cases.
+- **Why (including Round 2 correction):**
+  - Round 1 commit `46f9141` tightened `lib/weather-service.ts` to the original `Documents/parameter_thresholds.csv` cutoffs (cloud cover `< 40%`, ceiling `> 12,000 ft` / `> 15,000 ft`, humidity `< 60%`). However, `origin/main` (PR #2, "Adjust Rainier visibility thresholds") intentionally tuned those production values (notably cloud cover `<= 75%`, ceiling `>= 12,000 ft` / `>= 14,000 ft`, humidity `< 70%`) so "Rainier is Out" fires reliably on partially cloudy Seattle days with high broken clouds. The CSV is the original spec PR #2 was tuned from; the PR #2 production values are the source of truth and have been restored while retaining the named constants, meter/feet fix, and automated tests.
+- **Risk:** Low. Restores exact `origin/main` visibility tuning while keeping full automated test coverage.
 - **Effort:** Small–Medium (1–2 hours).
 
 ---
