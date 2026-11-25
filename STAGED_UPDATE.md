@@ -143,3 +143,36 @@ Self-contained HTML files runnable directly by opening in a browser (using relat
 ### Could Not Complete / Blocked
 - **Visual browser screenshots (`creative/screens/` at 390px and 1440px):** No browser automation tools (e.g., Playwright/browser MCP tools) are available in this Antigravity CLI session, and no headless browser package is installed in `package.json`. Per hard limits (no installing unrequested tools or invoking binaries outside this workspace), live PNG screenshots in `creative/screens/` could not be captured. Source photography plates (`public/images/*.png`) were inspected directly via `read_file`, live dev routes/assets were verified via `npm run dev` + HTTP checks, and a code/compositing self-review iteration was executed and committed (`7b47520`).
 
+---
+
+## Round 3 — Fast Text Paint, Reduced-Motion Fidelity & 390px Footer Fix
+
+### Root Causes Identified
+1. **Delayed headline & metrics / Visibility still fading in (8–14s on 375px phone, several seconds on 1440px desktop):**
+   - **Long entrance duration + deep stagger (`app/globals.css`, `components/WeatherOverlay.tsx`):** `.animate-rise` ran for `900ms` from `opacity: 0` (`animation-fill-mode: both`) with stagger delays up to `480ms` on `Visibility` (`1380ms` total after mount), and `.animate-rule-reveal` ran for `1050ms` after a `250ms` delay (`1300ms`). Under `prefers-reduced-motion: reduce`, `animation-duration: 0.01ms` left `animation-delay` untouched, keeping text invisible during the delay.
+   - **Initial media & compositing contention (`components/BackgroundVideo.tsx`, `components/Atmosphere.tsx`, `app/globals.css`):** Round 2 mounted two `<video>` elements and called `.load()` on both immediately with `preload="auto"` on Deck A (competing with fonts and `/api/weather` for bandwidth and video decoders on 5–7.6 MB MP4s), used `decoding="sync"` on the WebP poster `<img>`, started the 60fps canvas loop synchronously on frame 0, and composited a full-screen `feTurbulence` SVG overlay with `mix-blend-mode: overlay` without explicit `z-0 isolate` on the background container.
+   - **Sequential upstream API fetches (`lib/weather-service.ts`):** `fetchWeatherData()` awaited NWS and then METAR sequentially with `10s` timeouts each (up to 20s worst case, uncached in `next dev`), delaying `weatherData` before `WeatherOverlay` could mount.
+2. **Right-edge clipping of `"Built by @rywigs"` at 390px (`components/Footer.tsx`, `components/WeatherOverlay.tsx`, `app/globals.css`):**
+   - `html` lacked `overflow-hidden max-w-full`, `WeatherOverlay` lacked `overflow-x-clip` / `min-w-0` on metrics, and `Footer` lacked explicit `w-full max-w-[100vw] box-border` and safe-area-aware horizontal padding — allowing wide mobile headline/metric states to push the fixed footer slightly past the 390px visual viewport edge.
+
+### Fixes Applied
+- **Fast, unblocked text entrance (`<= 550ms` total):**
+  - Shortened `.animate-rise` to `360ms` (8px lift) and `.animate-rule-reveal` to `400ms`, and compressed staggers to `0 / 40 / 70 / 90 / 100 / 130 / 160 / 190ms` so headline, status, hairline rule, and all four metrics (including `Visibility`) settle completely by `550ms` after mount.
+  - Updated `@media (prefers-reduced-motion: reduce)` to set `animation: none !important; animation-delay: 0ms !important; transition: none !important;` so all text displays immediately on frame 0 with no animation.
+- **Eliminated media/API contention while keeping grading, atmosphere, parallax, and optical loop dissolve:**
+  - `BackgroundVideo`: added explicit `z-0 isolate`, switched poster to `decoding="async"`, kept Deck A on `preload="metadata"` (removed redundant `deckA.load()`), set Deck B to `preload="none"` and lazy-loaded Deck B only when Deck A approaches the loop dissolve window (`remaining <= 2.5 × LOOP_CROSSFADE_SEC`).
+  - `Atmosphere`: yielded canvas RAF startup by `120ms` so initial text paint gets full main-thread priority; simplified `.season-grain` to a compact `120×120` tile with `contain: strict` and no expensive `mix-blend-mode: overlay` stall.
+  - `lib/weather-service.ts`: parallelized NWS + METAR fetches via `Promise.all` with `5s` per-request timeout plus a 60-second in-memory cache and in-flight deduplication (matching `revalidate = 60` in `app/api/weather/route.ts`).
+- **375px / 390px footer & mobile fit:**
+  - Locked `html, body` to `overflow-hidden max-w-full` and `WeatherOverlay` to `w-full max-w-full overflow-x-clip` with fluid mobile headline clamping (`clamp(42px, 11.5vw, 48px)` / `clamp(50px, 14.5vw, 64px)`) and compact mobile metric spacing (`gap-3`, `min-w-0`).
+  - Constrained `Footer` to `fixed inset-x-0 bottom-0 z-20 w-full max-w-[100vw] box-border` with safe-area-aware left/right padding and `shrink-0 whitespace-nowrap text-sm sm:text-base` on `"Built by @rywigs"`.
+
+### Round 3 Verification
+
+| Check | Command | Result | Notes |
+|---|---|---|---|
+| Automated tests | `npm test` | **PASS** (exit 0) | 3 suites, 16/16 tests passed. |
+| TypeScript check | `npx tsc --noEmit` | **PASS** (exit 0) | Zero type errors. |
+| Production build | `npm run build` | **PASS** (exit 0) | Clean Next.js 15.5.28 production build; 7/7 static pages generated. |
+
+

@@ -43,6 +43,8 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
 
     if (reducedMotion || !deckA || !deckB) return;
 
+    let deckBLoaded = false;
+
     const startDeck = (video: HTMLVideoElement) => {
       video.currentTime = 0;
       // Autoplay can be refused (e.g. iOS Low Power Mode). The poster covers
@@ -50,8 +52,8 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       video.play().catch(() => {});
     };
 
-    deckA.load();
-    deckB.load();
+    // Primary deck already starts loading via preload="metadata" on the freshly keyed SceneLayer;
+    // avoid aborting/restarting it with a redundant load(), and lazy-load deck B only before the loop seam.
     startDeck(deckA);
 
     const onTimeUpdate = (deckIndex: 0 | 1) => {
@@ -63,7 +65,14 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       const { duration, currentTime } = current;
       // Only crossfade clips long enough to dissolve smoothly; shorter clips fall back to native loop.
       if (!Number.isFinite(duration) || duration < LOOP_CROSSFADE_SEC * 2.4) return;
-      if (duration - currentTime > LOOP_CROSSFADE_SEC) return;
+
+      const remaining = duration - currentTime;
+      // Warm up deck B once deck A is well underway and approaching the loop seam.
+      if (!deckBLoaded && remaining <= LOOP_CROSSFADE_SEC * 2.5) {
+        deckBLoaded = true;
+        deckB.load();
+      }
+      if (remaining > LOOP_CROSSFADE_SEC) return;
 
       crossfadingRef.current = true;
       next.currentTime = 0;
@@ -128,12 +137,12 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
     >
       {/* Media plate: poster + dual-deck seamless loop video */}
       <div className="season-media-plane absolute inset-0 w-full h-full">
-        {/* High-priority WebP poster — appears immediately and carries reduced-motion mode */}
+        {/* High-priority WebP poster — decoded asynchronously so text/overlay paint is never blocked */}
         <img
           src={theme.poster}
           alt=""
           fetchPriority="high"
-          decoding="sync"
+          decoding="async"
           className={`absolute inset-0 w-full h-full object-cover ${
             !reducedMotion ? 'animate-poster-drift' : ''
           }`}
@@ -157,7 +166,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
               loop
               muted
               playsInline
-              preload="auto"
+              preload="metadata"
               poster={theme.poster}
               onCanPlay={() => setDeckReady(prev => [true, prev[1]])}
             >
@@ -174,7 +183,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
               loop
               muted
               playsInline
-              preload="metadata"
+              preload="none"
               poster={theme.poster}
               onCanPlay={() => setDeckReady(prev => [prev[0], true])}
             >
@@ -245,7 +254,7 @@ export function BackgroundVideo({ state }: BackgroundVideoProps) {
   return (
     <div
       ref={containerRef}
-      className="fixed inset-0 w-full h-full overflow-hidden"
+      className="fixed inset-0 z-0 isolate w-full h-full overflow-hidden"
       style={{ backgroundColor: seasonThemes[activeState].base }}
       aria-hidden="true"
     >

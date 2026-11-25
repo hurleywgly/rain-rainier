@@ -15,7 +15,11 @@ import type {
 const NWS_STATIONS_URL = "https://api.weather.gov/stations/KSEA/observations/latest";
 const AVIATION_METAR_URL = "https://aviationweather.gov/api/data/metar?ids=KSEA&format=json";
 const NWS_CONTACT_EMAIL = process.env.NWS_CONTACT_EMAIL || "contact@example.com";
-const FETCH_TIMEOUT_MS = 10000; // 10 second timeout
+const FETCH_TIMEOUT_MS = 5000; // 5 second timeout per upstream request
+const MEMORY_CACHE_TTL_MS = 60 * 1000; // 1 minute in-memory cache (matches route revalidate)
+
+let cachedWeather: { data: WeatherData; expiresAt: number } | null = null;
+let inFlightWeather: Promise<WeatherData> | null = null;
 
 // ============================================================================
 // UTILITIES
@@ -101,15 +105,62 @@ async function fetchWithTimeout(
 // ============================================================================
 
 export async function getWeatherData(): Promise<WeatherData> {
-  let dataStatus: DataStatus = 'fresh';
+  const now = Date.now();
+  if (cachedWeather && now < cachedWeather.expiresAt) {
+    return cachedWeather.data;
+  }
 
-  try {
-    // Step 1: Fetch weather data from APIs
-    const weatherData = await fetchWeatherData();
+  if (inFlightWeather) {
+    return inFlightWeather;
+  }
 
-    // Check if we got any data
-    const hasData = weatherData.nws_observation !== null || weatherData.metar !== null;
-    if (!hasData) {
+  inFlightWeather = (async (): Promise<WeatherData> => {
+    const dataStatus: DataStatus = 'fresh';
+
+    try {
+      // Step 1: Fetch weather data from NWS and METAR in parallel
+      const weatherData = await fetchWeatherData();
+
+      // Check if we got any data
+      const hasData = weatherData.nws_observation !== null || weatherData.metar !== null;
+      if (!hasData) {
+        return {
+          state: 'DRY',
+          temperature: null,
+          feelsLike: null,
+          precipitationChance: null,
+          visibility: null,
+          timestamp: new Date().toISOString(),
+          dataStatus: 'error',
+        };
+      }
+
+      // Step 2: Extract parameters
+      const params = extractParameters(weatherData);
+
+      // Step 3: Determine weather state
+      const state = determineWeatherState(params);
+
+      // Step 4: Return formatted data (preserve null for missing readings rather than coercing to 0)
+      const result: WeatherData = {
+        state,
+        temperature: params.temperature,
+        feelsLike: params.feelsLike,
+        precipitationChance: params.hasPrecipitation ? 100 : 0,
+        visibility: params.visibilityMiles,
+        timestamp: new Date().toISOString(),
+        dataStatus,
+      };
+
+      cachedWeather = {
+        data: result,
+        expiresAt: Date.now() + MEMORY_CACHE_TTL_MS,
+      };
+
+      return result;
+    } catch (error) {
+      console.error('Error fetching weather data:', error);
+      // Return fallback data with error status and explicit null readings
       return {
         state: 'DRY',
         temperature: null,
@@ -119,37 +170,12 @@ export async function getWeatherData(): Promise<WeatherData> {
         timestamp: new Date().toISOString(),
         dataStatus: 'error',
       };
+    } finally {
+      inFlightWeather = null;
     }
+  })();
 
-    // Step 2: Extract parameters
-    const params = extractParameters(weatherData);
-
-    // Step 3: Determine weather state
-    const state = determineWeatherState(params);
-
-    // Step 4: Return formatted data (preserve null for missing readings rather than coercing to 0)
-    return {
-      state,
-      temperature: params.temperature,
-      feelsLike: params.feelsLike,
-      precipitationChance: params.hasPrecipitation ? 100 : 0,
-      visibility: params.visibilityMiles,
-      timestamp: new Date().toISOString(),
-      dataStatus,
-    };
-  } catch (error) {
-    console.error('Error fetching weather data:', error);
-    // Return fallback data with error status and explicit null readings
-    return {
-      state: 'DRY',
-      temperature: null,
-      feelsLike: null,
-      precipitationChance: null,
-      visibility: null,
-      timestamp: new Date().toISOString(),
-      dataStatus: 'error',
-    };
-  }
+  return inFlightWeather;
 }
 
 // ============================================================================
@@ -157,51 +183,52 @@ export async function getWeatherData(): Promise<WeatherData> {
 // ============================================================================
 
 async function fetchWeatherData(): Promise<WeatherFetchResult> {
-  const data: WeatherFetchResult = {
-    nws_observation: null,
-    metar: null,
-    timestamp: new Date().toISOString(),
+  const fetchNws = async (): Promise<NWSObservation | null> => {
+    try {
+      const response = await fetchWithTimeout(NWS_STATIONS_URL, {
+        headers: {
+          'User-Agent': `RainOrRainier/1.0 (${NWS_CONTACT_EMAIL})`,
+        },
+        next: { revalidate: 60 },
+      });
+      if (response.ok) {
+        return (await response.json()) as NWSObservation;
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        console.error('NWS API timeout');
+      } else {
+        console.error('NWS API error:', error);
+      }
+    }
+    return null;
   };
 
-  // Fetch NWS observation
-  try {
-    const response = await fetchWithTimeout(NWS_STATIONS_URL, {
-      headers: {
-        'User-Agent': `RainOrRainier/1.0 (${NWS_CONTACT_EMAIL})`,
-      },
-      next: { revalidate: 60 }, // Cache for 1 minute
-    });
-
-    if (response.ok) {
-      data.nws_observation = await response.json() as NWSObservation;
+  const fetchMetar = async (): Promise<METARResponse[] | null> => {
+    try {
+      const response = await fetchWithTimeout(AVIATION_METAR_URL, {
+        next: { revalidate: 60 },
+      });
+      if (response.ok) {
+        return (await response.json()) as METARResponse[];
+      }
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        console.error('METAR API timeout');
+      } else {
+        console.error('METAR API error:', error);
+      }
     }
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      console.error('NWS API timeout');
-    } else {
-      console.error('NWS API error:', error);
-    }
-  }
+    return null;
+  };
 
-  // Fetch METAR data
-  try {
-    const response = await fetchWithTimeout(AVIATION_METAR_URL, {
-      next: { revalidate: 60 }, // Cache for 1 minute
-    });
+  const [nws_observation, metar] = await Promise.all([fetchNws(), fetchMetar()]);
 
-    if (response.ok) {
-      const metarData = await response.json() as METARResponse[];
-      data.metar = metarData;
-    }
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      console.error('METAR API timeout');
-    } else {
-      console.error('METAR API error:', error);
-    }
-  }
-
-  return data;
+  return {
+    nws_observation,
+    metar,
+    timestamp: new Date().toISOString(),
+  };
 }
 
 // ============================================================================

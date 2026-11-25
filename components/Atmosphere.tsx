@@ -257,9 +257,15 @@ export function Atmosphere({ kind }: AtmosphereProps) {
       }
       rafId = window.requestAnimationFrame(tick);
     };
-    rafId = window.requestAnimationFrame(tick);
+
+    // Yield briefly after mount so headline and metrics paint get full main-thread priority.
+    const startTimer = window.setTimeout(() => {
+      lastTime = performance.now();
+      rafId = window.requestAnimationFrame(tick);
+    }, 120);
 
     return () => {
+      window.clearTimeout(startTimer);
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
     };
