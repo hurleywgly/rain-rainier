@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rain or Rainier — Seasonal Poster (1080×1350): It's Snowing</title>
+  <style>
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Book.ttf') format('truetype'); font-weight: 300; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #121a28;
+      display: grid; place-items: center;
+      overflow: hidden;
+      font-family: 'GothamLocal', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .poster {
+      position: relative;
+      width: min(1080px, 94vw, calc(94vh * 1080 / 1350));
+      aspect-ratio: 1080 / 1350;
+      overflow: hidden;
+      background: #4e5b6e;
+      box-shadow: 0 40px 110px rgba(0, 0, 0, 0.74), 0 0 0 1px rgba(207, 227, 255, 0.22);
+      container-type: inline-size;
+    }
+
+    .plate {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: 58% 54%;
+      filter: contrast(1.04) saturate(0.95) brightness(0.96);
+    }
+    .grade {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(96,128,172,0.28) 0%, rgba(148,176,210,0.12) 48%, rgba(32,46,72,0.28) 100%);
+    }
+    .grain {
+      position: absolute; inset: 0; opacity: 0.032; mix-blend-mode: overlay; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .scrim {
+      position: absolute; inset: 0;
+      background:
+        linear-gradient(180deg, rgba(18,28,48,0.82) 0%, rgba(18,28,48,0.38) 34%, transparent 56%),
+        linear-gradient(0deg, rgba(16,24,42,0.92) 0%, rgba(16,24,42,0.58) 30%, transparent 56%);
+    }
+    .frame-border {
+      position: absolute; inset: 3.4cqw;
+      border: 1px solid rgba(207, 227, 255, 0.28);
+      pointer-events: none;
+    }
+
+    .content {
+      position: relative; z-index: 2; height: 100%;
+      padding: 8cqw 8.2cqw 7.4cqw;
+      display: flex; flex-direction: column;
+    }
+
+    .eyebrow {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 1.85cqw; font-weight: 300; letter-spacing: 0.14em; text-transform: uppercase;
+      color: rgba(207, 227, 255, 0.92);
+      margin-bottom: 3.4cqw;
+    }
+
+    h1 {
+      font-family: 'DidotLocal', Georgia, serif; font-weight: 700;
+      color: #FAF6C2; line-height: 0.91; letter-spacing: -0.048em;
+      text-shadow: 0 4px 36px rgba(170, 200, 240, 0.36), 0 1px 3px rgba(0, 0, 0, 0.56);
+    }
+    .city { display: block; font-size: 9.2cqw; }
+    .state { display: block; font-size: 13.8cqw; margin-top: 1cqw; }
+
+    .spacer { flex: 1; }
+
+    .rule {
+      height: 1px; width: 100%; margin-bottom: 4.2cqw;
+      background: linear-gradient(90deg, #CFE3FF 0%, rgba(207,227,255,0.45) 55%, transparent 100%);
+    }
+
+    .metrics {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4.2cqw 8cqw;
+      margin-bottom: 5.5cqw;
+    }
+    .metric-label {
+      font-family: 'DidotLocal', Georgia, serif; font-style: italic;
+      color: #CFE3FF; font-size: 3cqw; margin-bottom: 0.8cqw;
+    }
+    .metric-val {
+      color: #fff; font-variant-numeric: tabular-nums; line-height: 1;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.5);
+    }
+    .metric-num { font-size: 8.6cqw; font-weight: 500; letter-spacing: -0.03em; }
+    .metric-unit { font-size: 4.8cqw; font-weight: 300; color: rgba(255,255,255,0.84); margin-left: 0.4cqw; }
+    .metric-unit.deg { vertical-align: top; margin-left: 0; }
+
+    .footer {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 1.9cqw; color: rgba(255, 255, 255, 0.82);
+    }
+    .footer-note { font-family: 'DidotLocal', Georgia, serif; font-style: italic; }
+    .footer-credit strong { font-family: 'DidotLocal', Georgia, serif; font-weight: 700; color: #FAF6C2; }
+  </style>
+</head>
+<body>
+  <article class="poster" aria-label="1080 by 1350 seasonal poster: It's Snowing">
+    <img class="plate" src="../public/images/snowing.webp" alt="" />
+    <div class="grade"></div>
+    <div class="grain"></div>
+    <div class="scrim"></div>
+    <div class="frame-border"></div>
+    <div class="content">
+      <div class="eyebrow">
+        <span>Ballard · 98117</span>
+        <span>47.6792° N · 122.3860° W</span>
+      </div>
+      <h1>
+        <span class="city">Seattle,</span>
+        <span class="state">It's Snowing.</span>
+      </h1>
+      <div class="spacer"></div>
+      <div class="rule"></div>
+      <div class="metrics">
+        <div><div class="metric-label">Temperature</div><div class="metric-val"><span class="metric-num">31</span><span class="metric-unit deg">°</span></div></div>
+        <div><div class="metric-label">Feels Like</div><div class="metric-val"><span class="metric-num">25</span><span class="metric-unit deg">°</span></div></div>
+        <div><div class="metric-label">Precipitation</div><div class="metric-val"><span class="metric-num">100</span><span class="metric-unit">%</span></div></div>
+        <div><div class="metric-label">Visibility</div><div class="metric-val"><span class="metric-num">2</span><span class="metric-unit">mi</span></div></div>
+      </div>
+      <div class="footer">
+        <span class="footer-note">National Weather Service &amp; Aviation Weather Center</span>
+        <span class="footer-credit">Built by <strong>@rywigs</strong></span>
+      </div>
+    </div>
+  </article>
+</body>
+</html>

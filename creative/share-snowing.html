@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rain or Rainier — Share Card: It's Snowing</title>
+  <style>
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Book.ttf') format('truetype'); font-weight: 300; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #141c2b;
+      display: grid; place-items: center;
+      overflow: hidden;
+      font-family: 'GothamLocal', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .card {
+      position: relative;
+      width: min(1200px, 96vw);
+      aspect-ratio: 1200 / 630;
+      overflow: hidden;
+      border-radius: 20px;
+      background: #4e5b6e;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(207, 227, 255, 0.2);
+      container-type: inline-size;
+    }
+
+    .plate {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: 58% 54%;
+      filter: contrast(1.04) saturate(0.95) brightness(0.96);
+      animation: drift 26s ease-in-out infinite alternate;
+    }
+
+    .grade {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(96,128,172,0.26) 0%, rgba(148,176,210,0.12) 48%, rgba(32,46,72,0.26) 100%);
+    }
+
+    .snow {
+      position: absolute; inset: -10%; background-repeat: repeat;
+      animation: snowFall 17s linear infinite;
+    }
+    .snow-far {
+      opacity: 0.58;
+      background-image:
+        radial-gradient(1.5px 1.5px at 24px 36px, #eef5ff 50%, transparent 55%),
+        radial-gradient(1.5px 1.5px at 96px 124px, #eef5ff 50%, transparent 55%),
+        radial-gradient(1px 1px at 154px 62px, #eef5ff 50%, transparent 55%),
+        radial-gradient(1.5px 1.5px at 66px 176px, #eef5ff 50%, transparent 55%);
+      background-size: 200px 200px;
+      animation-duration: 24s;
+      animation-name: snowFallFar;
+    }
+    .snow-near {
+      opacity: 0.78; filter: blur(0.6px);
+      background-image:
+        radial-gradient(3px 3px at 48px 66px, #f4f9ff 50%, transparent 55%),
+        radial-gradient(2.5px 2.5px at 228px 184px, #f4f9ff 50%, transparent 55%),
+        radial-gradient(3.5px 3.5px at 312px 44px, #f4f9ff 45%, transparent 60%);
+      background-size: 360px 360px;
+    }
+
+    .grain {
+      position: absolute; inset: 0; opacity: 0.032; mix-blend-mode: overlay; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .scrim {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(132% 82% at 0% 0%, rgba(18,28,48,0.84) 0%, rgba(18,28,48,0.48) 46%, transparent 74%),
+        linear-gradient(0deg, rgba(16,24,42,0.9) 0%, rgba(16,24,42,0.54) 34%, transparent 62%);
+    }
+
+    .content {
+      position: relative; z-index: 2;
+      height: 100%;
+      padding: 5.5cqw 6.5cqw 5cqw;
+      display: flex; flex-direction: column;
+    }
+
+    h1 {
+      font-family: 'DidotLocal', Georgia, serif;
+      font-weight: 700; color: #FAF6C2;
+      line-height: 0.92; letter-spacing: -0.048em;
+      text-shadow: 0 4px 32px rgba(170, 200, 240, 0.34), 0 1px 3px rgba(0, 0, 0, 0.56);
+    }
+    .city { display: block; font-size: 5.8cqw; animation: rise 850ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+    .state { display: block; font-size: 8.8cqw; margin-top: 0.7cqw; animation: rise 900ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+    .spacer { flex: 1; }
+
+    .meta {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 1.15cqw; font-weight: 300; letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.8);
+      margin-bottom: 1.4cqw;
+      animation: rise 900ms 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .status { display: inline-flex; align-items: center; gap: 0.7cqw; }
+    .dot {
+      width: 0.6cqw; height: 0.6cqw; border-radius: 50%;
+      background: #CFE3FF; box-shadow: 0 0 10px #CFE3FF;
+      animation: pulse 3.6s ease-in-out infinite;
+    }
+
+    .rule {
+      height: 1px; width: 100%; margin-bottom: 2.4cqw;
+      background: linear-gradient(90deg, #CFE3FF 0%, rgba(207,227,255,0.4) 42%, transparent 100%);
+      transform-origin: left;
+      animation: ruleIn 1000ms 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .metrics {
+      display: flex; align-items: flex-end; gap: 5.2cqw;
+      animation: rise 900ms 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .metric-label {
+      font-family: 'DidotLocal', Georgia, serif; font-style: italic;
+      color: #CFE3FF; font-size: 1.85cqw; margin-bottom: 0.55cqw;
+    }
+    .metric-val {
+      color: #fff; font-variant-numeric: tabular-nums; line-height: 1;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+    }
+    .metric-num { font-size: 4.8cqw; font-weight: 500; letter-spacing: -0.03em; }
+    .metric-unit { font-size: 2.7cqw; font-weight: 300; color: rgba(255,255,255,0.84); margin-left: 0.2cqw; }
+    .metric-unit.deg { vertical-align: top; margin-left: 0; }
+
+    .brand {
+      margin-left: auto; text-align: right;
+      font-family: 'DidotLocal', Georgia, serif; font-style: italic;
+      font-size: 1.45cqw; color: rgba(250, 246, 194, 0.85);
+    }
+
+    @keyframes drift { from { transform: scale(1.02) translate3d(0,0,0); } to { transform: scale(1.06) translate3d(-1%,-0.8%,0); } }
+    @keyframes snowFall { from { background-position: 0 0; } to { background-position: 60px 360px; } }
+    @keyframes snowFallFar { from { background-position: 0 0; } to { background-position: 30px 200px; } }
+    @keyframes rise { from { opacity: 0; transform: translate3d(0,12px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+    @keyframes ruleIn { from { opacity: 0; transform: scaleX(0); } to { opacity: 0.75; transform: scaleX(1); } }
+    @keyframes pulse { 0%,100% { opacity: 0.65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.25); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <article class="card" aria-label="Seattle, It's Snowing share card">
+    <img class="plate" src="../public/images/snowing.webp" alt="" />
+    <div class="grade"></div>
+    <div class="snow snow-far"></div>
+    <div class="snow snow-near"></div>
+    <div class="grain"></div>
+    <div class="scrim"></div>
+    <div class="content">
+      <h1>
+        <span class="city">Seattle,</span>
+        <span class="state">It's Snowing.</span>
+      </h1>
+      <div class="spacer"></div>
+      <div class="meta">
+        <span class="status"><span class="dot"></span>Updated just now</span>
+        <span>47.6792° N · 122.3860° W</span>
+      </div>
+      <div class="rule"></div>
+      <div class="metrics">
+        <div><div class="metric-label">Temperature</div><div class="metric-val"><span class="metric-num">31</span><span class="metric-unit deg">°</span></div></div>
+        <div><div class="metric-label">Feels Like</div><div class="metric-val"><span class="metric-num">25</span><span class="metric-unit deg">°</span></div></div>
+        <div><div class="metric-label">Precipitation</div><div class="metric-val"><span class="metric-num">100</span><span class="metric-unit">%</span></div></div>
+        <div><div class="metric-label">Visibility</div><div class="metric-val"><span class="metric-num">2</span><span class="metric-unit">mi</span></div></div>
+        <div class="brand">rain-or-rainier.netlify.app</div>
+      </div>
+    </div>
+  </article>
+</body>
+</html>
