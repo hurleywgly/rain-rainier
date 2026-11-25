@@ -175,4 +175,55 @@ Self-contained HTML files runnable directly by opening in a browser (using relat
 | TypeScript check | `npx tsc --noEmit` | **PASS** (exit 0) | Zero type errors. |
 | Production build | `npm run build` | **PASS** (exit 0) | Clean Next.js 15.5.28 production build; 7/7 static pages generated. |
 
+---
+
+## Round 4 — creative
+
+### 1. Codex Review High-Severity & Polish Fixes *(commit `6b000ac`)*
+- **METAR ceiling decoded feet (`lib/weather-service.ts`, `tests/weather-visibility.test.ts`):** Removed the erroneous `* 100` multiplier in `parseMETARCeiling` because Aviation Weather Center JSON already provides `clouds[].base` in feet AGL (`BKN032` → `3200`). Added tests confirming `BKN032` (`3200 ft`) fails the `>= 12,000 ft` ceiling gate and yields `DRY` rather than `RAINIER_OUT`.
+- **Unknown precipitation & empty/unusable responses (`types/weather.ts`, `lib/weather-service.ts`, `app/api/weather/route.ts`, `app/page.tsx`):** Changed `WeatherParameters.hasPrecipitation` to `boolean | null` and `WeatherData.state` to `WeatherState | null`. When NWS fails and METAR returns `[]` or unusable `[{}]`, `buildWeatherHttpResponse` returns HTTP `503` with `Cache-Control: no-store`, `dataStatus: 'error'`, `state: null`, and `precipitationChance: null` — never `DRY`, `'fresh'`, or `0%`. On partial responses lacking precipitation info, `precipitationChance` stays `null` and Rainier visibility cannot pass. Added 4 API-level tests covering empty, unusable, and partial NWS/METAR payloads.
+- **State-change scene leak, mid-dissolve wrap & iOS Low Power Mode (`components/BackgroundVideo.tsx`):** Replaced `activeState` state with `prevStateRef` plus a dedicated `useEffect([outgoingState, reducedMotion])` cleanup timer so changing state never cancels unmounting the outgoing scene's videos and canvas. Removed native `loop` attributes (replaced with `ended` fallback) so outgoing decks never jump to frame 0 mid-dissolve, and switched deck reveal from `onCanPlay` to `onPlaying` so refused autoplay never displays a stalled video over the poster.
+- **Short-landscape fit (`667×375`) & accessible unavailable labels (`components/WeatherOverlay.tsx`, `app/globals.css`):** Added `@media (max-height: 500px) and (min-width: 500px)` compact single-row layout rules and `<span className="sr-only">{label} unavailable</span>` for screen readers.
+
+### 2. Vivid Live Scenes & Loop Craft *(commit `3e0e50d`)*
+- **Pulled back dulling haze, colour washes, and heavy scrims (`lib/season-theme.ts`, `components/Atmosphere.tsx`, `app/globals.css`):**
+  - **Dry:** Reversed Round 2's desaturation (`0.88` → `saturate(1.14) brightness(1.04) contrast(1.07)`), removed both full-width grey haze bars and Dry canvas motes, and replaced them with a single localized upper-sky cloud drift (`opacity: 0.42`).
+  - **Snowing:** Lifted snow brightness and contrast (`contrast(1.08) saturate(1.08) brightness(1.02)`), cut the slate-blue full-frame wash by ~75%, and tightened readability scrims to focused text corners so the snowy path and bench stay crisp and luminous on mobile.
+  - **Rainier Out & Raining:** Boosted natural saturation/clarity (`saturate(1.15–1.16)`, lifted Raining brightness `0.93 → 0.99`), focused scrims tightly behind text zones, and cut grain to `0.014–0.018`.
+- **Loop craft living inside the scene (`components/BackgroundVideo.tsx`, `components/Atmosphere.tsx`, `app/globals.css`):**
+  - Tuned per-state `playbackRate` (`0.94` Rainier Out, `0.92` Dry, `0.98` Raining, `0.90` Snowing) and eased optical dissolves (`1.25–1.45s` `ease-in-out`).
+  - Added subtle in-scene luminance breathing animations (`.season-life--*`) directly on the media plate and an organic 14-second rain shower cadence swell in `Atmosphere.tsx`, all disabled under `prefers-reduced-motion`.
+
+### 3. Seasonal Candidate Plates, Picker & Refreshed Derivatives *(commit `7d9e77a`)*
+- **8 new 16:9 Seattle candidate plates (`creative/plates/`, `public/` untouched):** Generated 2 photorealistic candidates per weather state (`1376×768` PNG) with naturally calm, deeper upper-left skies and grounded lower-left foregrounds so cream Didot text pops without heavy scrims:
+  - `creative/plates/rainier-out-1.png`, `creative/plates/rainier-out-2.png`
+  - `creative/plates/dry-1.png`, `creative/plates/dry-2.png`
+  - `creative/plates/raining-1.png`, `creative/plates/raining-2.png`
+  - `creative/plates/snowing-1.png`, `creative/plates/snowing-2.png`
+- **Plate Picker & Notes:** Created `creative/plates/index.html` (side-by-side comparison of current production plates vs both candidates with live Didot/Gotham typography preview) and `creative/plates/notes.md`.
+- **Refreshed Derivatives:** Updated `creative/share-*.html`, `creative/poster-*.html`, and `creative/ambient-wall.html` to showcase the recommended candidate plates, vivid pulled-back grading, and per-state loop pacing.
+
+### Recommended Plates per State (for Ryan's Pick)
+1. **Rainier Out — `creative/plates/rainier-out-1.png` (Queen Anne Golden Hour):** Unites both Seattle icons (Space Needle + molten-gold Rainier) with Rainier framed cleanly on the right third and deep cobalt sky upper-left for zero-effort Didot legibility.
+2. **Dry — `creative/plates/dry-2.png` (Glassy Lake Union Overcast):** Year-round Pacific Northwest pewter-slate reflection of the Space Needle; calm upper-left sky and dark evergreen lower-left eliminate the dulling haze/scrim problem on mobile.
+3. **Raining — `creative/plates/raining-1.png` (Rain on Puget Sound):** Classic green-and-white Washington State Ferry gliding through rain-rippled dark-teal water framed by dark wet cedar boughs on the left — unmistakably Seattle with built-in text contrast.
+4. **Snowing — `creative/plates/snowing-2.png` (Green Lake Blue Hour):** Preserves the Green Lake park-bench soul of the current plate while solving its bright-white mobile scrim issue naturally via blue-hour sky and dark reflective lake water on the left.
+
+### What Was Tried & Dropped
+- **Heavy dual-band Dry haze + Dry canvas dust motes:** Dropped because they veiled the Space Needle and autumn skyline on mobile; replaced with a single high-sky cloud drift and zero canvas particles on Dry.
+- **Full-frame colour washes and wide `0.80–0.88` scrims on Snowing:** Dropped because they turned sparkling white snow grey on phones; replaced with focused corner scrims and luminous snow contrast.
+- **Native `<video loop>` alongside A/B crossfades:** Dropped because the outgoing deck could wrap back to frame 0 mid-dissolve; replaced with `ended` fallback plus `onPlaying` readiness gating.
+
+### Round 4 Verification
+
+| Check | Command | Result | Notes |
+|---|---|---|---|
+| Automated tests | `npm test` | **PASS** (exit 0) | 4 suites, 21/21 tests passed (including BKN032 METAR ceiling & empty/unusable/partial API tests). |
+| TypeScript check | `npx tsc --noEmit` | **PASS** (exit 0) | Zero type errors. |
+| Production build | `npm run build` | **PASS** (exit 0) | Compiled in 1.7s, typecheck passed, 7/7 static pages generated. |
+
+### Could Not Complete / Blocked
+- **Browser screenshots in `creative/screens/` (390px and 1440px before/after):** Browser automation tools are still not exposed in this Antigravity CLI session and no headless browser package is installed in the workspace. Every generated plate (`creative/plates/*.png`) and current production plate (`public/images/*.png`) was visually inspected directly via `read_file`.
+
+
 
