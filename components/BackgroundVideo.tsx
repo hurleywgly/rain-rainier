@@ -5,6 +5,7 @@ import type { WeatherState } from '@/types/weather';
 import { seasonThemes } from '@/lib/season-theme';
 import { Atmosphere } from '@/components/Atmosphere';
 import { usePrefersReducedMotion } from '@/lib/use-prefers-reduced-motion';
+import { useSubtleParallax } from '@/lib/use-subtle-parallax';
 
 interface BackgroundVideoProps {
   state: WeatherState;
@@ -177,10 +178,12 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       <div className="absolute inset-0" style={{ background: theme.grade }} />
 
       {/* Directional ambient light bloom matching each scene's real light source */}
-      <div
-        className="absolute inset-0 mix-blend-screen animate-light-breathe"
-        style={{ background: theme.lightBloom }}
-      />
+      <div className="season-light-plane absolute inset-0 pointer-events-none">
+        <div
+          className="absolute inset-0 mix-blend-screen animate-light-breathe"
+          style={{ background: theme.lightBloom }}
+        />
+      </div>
 
       {/* Ambient atmospheric depth plane (alpenglow, haze, rain, snow) */}
       <div className="season-atmo-plane absolute inset-0">
@@ -203,9 +206,12 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
 }
 
 export function BackgroundVideo({ state }: BackgroundVideoProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const [activeState, setActiveState] = useState<WeatherState>(state);
   const [outgoingState, setOutgoingState] = useState<WeatherState | null>(null);
+
+  useSubtleParallax(containerRef);
 
   useEffect(() => {
     if (state === activeState) return;
@@ -228,6 +234,7 @@ export function BackgroundVideo({ state }: BackgroundVideoProps) {
 
   return (
     <div
+      ref={containerRef}
       className="fixed inset-0 w-full h-full overflow-hidden"
       style={{ backgroundColor: seasonThemes[activeState].base }}
       aria-hidden="true"

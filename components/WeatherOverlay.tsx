@@ -49,7 +49,7 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
   return (
     <div className="flex flex-col animate-rise" style={{ animationDelay: `${delay}ms` }}>
       <div
-        className={`font-serif italic text-[color:var(--season-accent)] mb-1.5 sm:mb-2 ${
+        className={`font-serif italic tracking-[0.015em] text-[color:var(--season-accent)] mb-1.5 sm:mb-2 ${
           hero ? 'text-xl sm:text-lg md:text-xl xl:text-2xl' : 'text-base sm:text-lg md:text-xl xl:text-2xl'
         }`}
       >
@@ -59,7 +59,7 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
         {hasValue ? (
           <>
             <span
-              className={`font-sans font-medium leading-none tracking-tight ${
+              className={`font-sans font-medium leading-none tracking-[-0.03em] ${
                 hero
                   ? 'text-[80px] sm:text-5xl md:text-[56px] xl:text-[64px]'
                   : 'text-4xl sm:text-5xl md:text-[56px] xl:text-[64px]'
@@ -70,7 +70,7 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
             <span
               className={`font-sans font-light text-white/80 ${
                 hero ? 'text-5xl sm:text-3xl md:text-[34px] xl:text-4xl' : 'text-xl sm:text-3xl md:text-[34px] xl:text-4xl'
-              } ${unit === '°' ? 'align-top' : 'ml-0.5'}`}
+              } ${unit === '°' ? 'align-top' : 'ml-1'}`}
             >
               {unit}
             </span>
@@ -113,14 +113,14 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
       <h1
         key={data.state}
         aria-live="polite"
-        className="font-serif font-bold text-cream leading-[0.95] tracking-[-0.05em] season-headline"
+        className="font-serif font-bold text-cream leading-[0.92] tracking-[-0.048em] season-headline -ml-[0.025em]"
       >
         <span className="block text-5xl sm:text-[clamp(56px,7.5vw,76px)] md:text-[clamp(68px,7.5vw,84px)] lg:text-[clamp(76px,7vw,120px)] animate-rise">
           Seattle,
         </span>
         <span
-          className="block text-[64px] sm:text-[clamp(68px,9.5vw,88px)] md:text-[clamp(80px,9.8vw,104px)] lg:text-[clamp(96px,9.8vw,180px)] xl:text-[clamp(112px,10.5vw,180px)] mt-1 sm:mt-2 animate-rise"
-          style={{ animationDelay: '120ms' }}
+          className="block text-[64px] sm:text-[clamp(68px,9.5vw,88px)] md:text-[clamp(80px,9.8vw,104px)] lg:text-[clamp(96px,9.8vw,180px)] xl:text-[clamp(112px,10.5vw,180px)] mt-1.5 sm:mt-2 animate-rise"
+          style={{ animationDelay: '110ms' }}
         >
           {stateTextMap[data.state]}
         </span>
@@ -131,13 +131,16 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
 
       {/* Status line: freshness + any data warning */}
       <div
-        className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-xs text-white/70 animate-rise"
-        style={{ animationDelay: '220ms' }}
+        className="mb-4 sm:mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-sans font-light text-xs sm:text-[13px] tracking-[0.03em] text-white/75 animate-rise"
+        style={{ animationDelay: '210ms' }}
       >
         <span className="inline-flex items-center gap-2">
           <span
-            className="w-1.5 h-1.5 rounded-full"
-            style={{ backgroundColor: theme.accent }}
+            className="w-1.5 h-1.5 rounded-full animate-dot-pulse"
+            style={{
+              backgroundColor: theme.accent,
+              boxShadow: `0 0 8px ${theme.accent}`,
+            }}
             aria-hidden="true"
           />
           Updated {timeAgo}
@@ -153,13 +156,13 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
         )}
       </div>
 
-      {/* Hairline rule in the season's accent */}
+      {/* Hairline rule in the season's accent — draws smoothly from left */}
       <div
-        className="h-px w-full max-w-5xl mb-6 sm:mb-8 origin-left animate-rise"
+        key={`rule-${data.state}`}
+        className="h-px w-full max-w-5xl mb-6 sm:mb-7 xl:mb-8 origin-left animate-rule-reveal"
         style={{
-          animationDelay: '260ms',
-          background: `linear-gradient(90deg, ${theme.accent} 0%, transparent 100%)`,
-          opacity: 0.55,
+          animationDelay: '250ms',
+          background: `linear-gradient(90deg, ${theme.accent} 0%, ${theme.accent}55 38%, transparent 100%)`,
         }}
         aria-hidden="true"
       />

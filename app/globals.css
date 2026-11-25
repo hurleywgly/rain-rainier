@@ -19,6 +19,33 @@
     height: 100svh;
   }
 
+  /* Multi-plane subtle depth parallax driven by --px / --py from useSubtleParallax */
+  .season-media-plane {
+    transform: translate3d(
+        calc(var(--px, 0) * -10px),
+        calc(var(--py, 0) * -7px),
+        0
+      )
+      scale(1.035);
+    will-change: transform;
+  }
+  .season-atmo-plane {
+    transform: translate3d(
+      calc(var(--px, 0) * -18px),
+      calc(var(--py, 0) * -12px),
+      0
+    );
+    will-change: transform;
+  }
+  .season-light-plane {
+    transform: translate3d(
+      calc(var(--px, 0) * 12px),
+      calc(var(--py, 0) * 8px),
+      0
+    );
+    will-change: transform;
+  }
+
   .season-vignette {
     background: radial-gradient(
       138% 102% at 50% 46%,
@@ -228,5 +255,12 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .season-media-plane,
+  .season-atmo-plane,
+  .season-light-plane {
+    transform: none !important;
+    will-change: auto;
   }
 }
