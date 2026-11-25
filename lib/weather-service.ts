@@ -29,7 +29,7 @@ function celsiusToFahrenheit(celsius: number): number {
   return (celsius * 9) / 5 + 32;
 }
 
-function parseMETARVisibility(visib: string | number | null | undefined): number | null {
+export function parseMETARVisibility(visib: string | number | null | undefined): number | null {
   if (isFiniteNumber(visib)) {
     return visib >= 0 ? visib : null;
   }
@@ -208,7 +208,7 @@ async function fetchWeatherData(): Promise<WeatherFetchResult> {
 // PARAMETER EXTRACTION
 // ============================================================================
 
-function extractParameters(weatherData: WeatherFetchResult): WeatherParameters {
+export function extractParameters(weatherData: WeatherFetchResult): WeatherParameters {
   const params: WeatherParameters = {
     visibilityMiles: null,
     cloudCeilingFt: null,
@@ -300,7 +300,7 @@ function extractParameters(weatherData: WeatherFetchResult): WeatherParameters {
   return params;
 }
 
-function findCloudCeiling(cloudLayers: CloudLayer[]): number | null {
+export function findCloudCeiling(cloudLayers: CloudLayer[]): number | null {
   let ceilingFt: number | null = null;
 
   for (const layer of cloudLayers) {
@@ -325,7 +325,7 @@ function findCloudCeiling(cloudLayers: CloudLayer[]): number | null {
   return ceilingFt;
 }
 
-function calculateCloudCover(cloudLayers: CloudLayer[]): number | null {
+export function calculateCloudCover(cloudLayers: CloudLayer[]): number | null {
   const coverageMap: Record<string, number> = {
     'FEW': 12.5,
     'SCT': 37.5,
@@ -345,7 +345,7 @@ function calculateCloudCover(cloudLayers: CloudLayer[]): number | null {
   return maxCover;
 }
 
-function parseMETARCeiling(clouds: METARCloud[]): number | null {
+export function parseMETARCeiling(clouds: METARCloud[]): number | null {
   let ceilingFt: number | null = null;
 
   for (const cloud of clouds) {
@@ -361,7 +361,7 @@ function parseMETARCeiling(clouds: METARCloud[]): number | null {
   return ceilingFt;
 }
 
-function parseMETARCloudCover(clouds: METARCloud[]): number | null {
+export function parseMETARCloudCover(clouds: METARCloud[]): number | null {
   if (!clouds || clouds.length === 0) return 0;
 
   const coverageMap: Record<string, number> = {
@@ -387,18 +387,37 @@ function detectPrecipitation(description: string): boolean {
 
 // ============================================================================
 // MOUNT RAINIER VISIBILITY LOGIC
+// Thresholds and weights aligned with Documents/parameter_thresholds.csv
 // ============================================================================
 
-function evaluateRainierVisibility(params: WeatherParameters): VisibilityResult {
+export const VISIBILITY_THRESHOLDS = {
+  visibilityMiles: { criticalMin: 10, optimalMin: 10 },
+  cloudCeilingFt: { criticalGt: 12000, optimalGt: 15000 },
+  cloudCoverPct: { criticalLt: 40, optimalLt: 25 },
+  humidityPct: { criticalLt: 70, optimalLt: 60 },
+  minConfidenceScore: 70,
+} as const;
+
+export const VISIBILITY_WEIGHTS = {
+  visibility: 0.35,
+  ceiling: 0.30,
+  cloudCover: 0.20,
+  precipitation: 0.10,
+  humidity: 0.05,
+} as const;
+
+export function evaluateRainierVisibility(params: WeatherParameters): VisibilityResult {
   // Decision tree evaluation
   const treeResult = decisionTreeEvaluation(params);
 
   // Scoring evaluation
   const scoreResult = scoringEvaluation(params);
 
-  // Combine both: visible only if tree passes AND score >= 70
+  // Combine both: visible only if tree passes AND score >= minConfidenceScore
   return {
-    isVisible: treeResult.isVisible && scoreResult.score >= 70,
+    isVisible:
+      treeResult.isVisible &&
+      scoreResult.score >= VISIBILITY_THRESHOLDS.minConfidenceScore,
     confidence: scoreResult.score,
     visibilityStatus: getStatusText(scoreResult.score),
     parameters: params,
@@ -406,18 +425,21 @@ function evaluateRainierVisibility(params: WeatherParameters): VisibilityResult 
   };
 }
 
-function decisionTreeEvaluation(params: WeatherParameters): { isVisible: boolean; reason: string } {
+export function decisionTreeEvaluation(params: WeatherParameters): { isVisible: boolean; reason: string } {
   const { visibilityMiles, cloudCeilingFt, hasPrecipitation, cloudCoverPct } = params;
 
-  // Check horizontal visibility
-  if (visibilityMiles === null || visibilityMiles < 10) {
+  // Check horizontal visibility (critical: >= 10 miles)
+  if (
+    visibilityMiles === null ||
+    visibilityMiles < VISIBILITY_THRESHOLDS.visibilityMiles.criticalMin
+  ) {
     return {
       isVisible: false,
-      reason: `Insufficient horizontal visibility (${visibilityMiles} mi < 10 mi required)`,
+      reason: `Insufficient horizontal visibility (${visibilityMiles} mi < ${VISIBILITY_THRESHOLDS.visibilityMiles.criticalMin} mi required)`,
     };
   }
 
-  // Check for precipitation
+  // Check for precipitation (critical: None)
   if (hasPrecipitation) {
     return {
       isVisible: false,
@@ -425,19 +447,25 @@ function decisionTreeEvaluation(params: WeatherParameters): { isVisible: boolean
     };
   }
 
-  // Check cloud ceiling
-  if (cloudCeilingFt !== null && cloudCeilingFt < 12000) {
+  // Check cloud ceiling (critical: > 12,000 ft AGL or clear)
+  if (
+    cloudCeilingFt !== null &&
+    cloudCeilingFt <= VISIBILITY_THRESHOLDS.cloudCeilingFt.criticalGt
+  ) {
     return {
       isVisible: false,
-      reason: `Cloud ceiling too low (${cloudCeilingFt.toFixed(0)} ft < 12,000 ft required)`,
+      reason: `Cloud ceiling too low (${cloudCeilingFt.toFixed(0)} ft <= 12,000 ft required)`,
     };
   }
 
-  // Check cloud cover
-  if (cloudCoverPct !== null && cloudCoverPct > 75) {
+  // Check cloud cover (critical: < 40%)
+  if (
+    cloudCoverPct !== null &&
+    cloudCoverPct >= VISIBILITY_THRESHOLDS.cloudCoverPct.criticalLt
+  ) {
     return {
       isVisible: false,
-      reason: `Heavy cloud cover (${cloudCoverPct.toFixed(0)}% > 75%)`,
+      reason: `Heavy cloud cover (${cloudCoverPct.toFixed(0)}% >= ${VISIBILITY_THRESHOLDS.cloudCoverPct.criticalLt}%)`,
     };
   }
 
@@ -447,15 +475,7 @@ function decisionTreeEvaluation(params: WeatherParameters): { isVisible: boolean
   };
 }
 
-function scoringEvaluation(params: WeatherParameters): { score: number; breakdown: Record<string, number> } {
-  const weights = {
-    visibility: 0.35,
-    ceiling: 0.30,
-    cloudCover: 0.20,
-    precipitation: 0.10,
-    humidity: 0.05,
-  };
-
+export function scoringEvaluation(params: WeatherParameters): { score: number; breakdown: Record<string, number> } {
   const scores = {
     visibility: scoreVisibility(params.visibilityMiles),
     ceiling: scoreCeiling(params.cloudCeilingFt),
@@ -464,8 +484,10 @@ function scoringEvaluation(params: WeatherParameters): { score: number; breakdow
     humidity: scoreHumidity(params.humidityPct),
   };
 
-  const totalScore = Object.keys(weights).reduce((sum, key) => {
-    return sum + scores[key as keyof typeof scores] * weights[key as keyof typeof weights];
+  const totalScore = (
+    Object.keys(VISIBILITY_WEIGHTS) as Array<keyof typeof VISIBILITY_WEIGHTS>
+  ).reduce((sum, key) => {
+    return sum + scores[key] * VISIBILITY_WEIGHTS[key];
   }, 0);
 
   return {
@@ -474,41 +496,42 @@ function scoringEvaluation(params: WeatherParameters): { score: number; breakdow
   };
 }
 
-// Scoring functions
-function scoreVisibility(visibilityMiles: number | null): number {
+// Scoring functions (aligned with Documents/parameter_thresholds.csv)
+export function scoreVisibility(visibilityMiles: number | null): number {
   if (visibilityMiles === null) return 50;
-  if (visibilityMiles >= 10) return 100;
+  if (visibilityMiles >= VISIBILITY_THRESHOLDS.visibilityMiles.optimalMin) return 100;
   if (visibilityMiles >= 8) return 70;
   if (visibilityMiles >= 5) return 50;
   if (visibilityMiles >= 3) return 20;
   return 0;
 }
 
-function scoreCeiling(ceilingFt: number | null): number {
-  if (ceilingFt === null) return 100; // No ceiling = clear
-  if (ceilingFt >= 14000) return 100;
-  if (ceilingFt >= 11500) return 70;
+export function scoreCeiling(ceilingFt: number | null): number {
+  if (ceilingFt === null) return 100; // No ceiling = clear (optimal)
+  if (ceilingFt > VISIBILITY_THRESHOLDS.cloudCeilingFt.optimalGt) return 100;
+  if (ceilingFt > VISIBILITY_THRESHOLDS.cloudCeilingFt.criticalGt) return 75;
   if (ceilingFt >= 8000) return 40;
   if (ceilingFt >= 5000) return 20;
   return 0;
 }
 
-function scoreCloudCover(cloudCoverPct: number | null): number {
+export function scoreCloudCover(cloudCoverPct: number | null): number {
   if (cloudCoverPct === null) return 50;
-  if (cloudCoverPct <= 25) return 100;
-  if (cloudCoverPct <= 50) return 60;
+  if (cloudCoverPct < VISIBILITY_THRESHOLDS.cloudCoverPct.optimalLt) return 100;
+  if (cloudCoverPct < VISIBILITY_THRESHOLDS.cloudCoverPct.criticalLt) return 60;
   if (cloudCoverPct <= 75) return 30;
   return 0;
 }
 
-function scorePrecipitation(hasPrecipitation: boolean): number {
+export function scorePrecipitation(hasPrecipitation: boolean): number {
   return hasPrecipitation ? 0 : 100;
 }
 
-function scoreHumidity(humidityPct: number | null): number {
+export function scoreHumidity(humidityPct: number | null): number {
   if (humidityPct === null) return 50;
-  if (humidityPct < 70) return 100;
-  if (humidityPct < 85) return 50;
+  if (humidityPct < VISIBILITY_THRESHOLDS.humidityPct.optimalLt) return 100;
+  if (humidityPct < VISIBILITY_THRESHOLDS.humidityPct.criticalLt) return 70;
+  if (humidityPct < 85) return 40;
   return 0;
 }
 
@@ -523,7 +546,7 @@ function getStatusText(score: number): string {
 // WEATHER STATE DETERMINATION
 // ============================================================================
 
-function determineWeatherState(params: WeatherParameters): WeatherState {
+export function determineWeatherState(params: WeatherParameters): WeatherState {
   // Priority 1 & 2: Active precipitation
   if (params.hasPrecipitation) {
     if (params.temperature !== null) {
