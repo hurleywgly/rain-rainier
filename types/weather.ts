@@ -10,10 +10,10 @@ export type DataStatus = 'fresh' | 'stale' | 'error';
 
 export interface WeatherData {
   state: WeatherState;
-  temperature: number;
-  feelsLike: number;
-  precipitationChance: number;
-  visibility: number;
+  temperature: number | null;
+  feelsLike: number | null;
+  precipitationChance: number | null;
+  visibility: number | null;
   timestamp: string;
   dataStatus: DataStatus;
 }
@@ -40,13 +40,14 @@ export interface VisibilityResult {
 export interface CloudLayer {
   amount?: string;
   base?: {
-    value: number;
-  };
+    value: number | null;
+    unitCode?: string;
+  } | null;
 }
 
 export interface METARCloud {
-  cover: string;
-  base: number;
+  cover?: string;
+  base?: number | null;
 }
 
 // NWS API response types
@@ -64,11 +65,11 @@ export interface NWSObservation {
 
 // METAR API response types
 export interface METARResponse {
-  temp?: number;
-  visib?: string;
-  clouds?: METARCloud[];
-  wxString?: string;
-  relh?: number;
+  temp?: number | null;
+  visib?: string | number | null;
+  clouds?: METARCloud[] | null;
+  wxString?: string | null;
+  relh?: number | null;
 }
 
 // Internal type for fetched weather data

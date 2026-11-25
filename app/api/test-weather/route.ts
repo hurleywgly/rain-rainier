@@ -8,7 +8,7 @@ export async function GET() {
             message: 'Weather Data Verification',
             data,
             logic_check: {
-                hasPrecipitation: data.precipitationChance > 0,
+                hasPrecipitation: (data.precipitationChance ?? 0) > 0,
                 state: data.state,
             }
         });

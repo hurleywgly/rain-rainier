@@ -32,13 +32,20 @@ function getTimeAgo(timestamp: string): string {
 
 interface MetricProps {
   label: string;
-  value: number;
+  value: number | null;
   unit: string;
   hero?: boolean;
   delay: number;
 }
 
+function formatMetricNumber(value: number): number {
+  const rounded = Math.round(value);
+  return rounded === 0 ? 0 : rounded;
+}
+
 function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
+  const hasValue = value !== null && Number.isFinite(value);
+
   return (
     <div className="flex flex-col animate-rise" style={{ animationDelay: `${delay}ms` }}>
       <div
@@ -49,22 +56,37 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
         {label}
       </div>
       <div className="text-white season-text-shadow tabular-nums">
-        <span
-          className={`font-sans font-medium leading-none tracking-tight ${
-            hero
-              ? 'text-[80px] sm:text-5xl md:text-6xl lg:text-[64px]'
-              : 'text-4xl sm:text-5xl md:text-6xl lg:text-[64px]'
-          }`}
-        >
-          {value}
-        </span>
-        <span
-          className={`font-sans font-light text-white/80 ${
-            hero ? 'text-5xl sm:text-3xl md:text-4xl' : 'text-xl sm:text-3xl md:text-4xl'
-          } ${unit === '°' ? 'align-top' : 'ml-0.5'}`}
-        >
-          {unit}
-        </span>
+        {hasValue ? (
+          <>
+            <span
+              className={`font-sans font-medium leading-none tracking-tight ${
+                hero
+                  ? 'text-[80px] sm:text-5xl md:text-6xl lg:text-[64px]'
+                  : 'text-4xl sm:text-5xl md:text-6xl lg:text-[64px]'
+              }`}
+            >
+              {formatMetricNumber(value)}
+            </span>
+            <span
+              className={`font-sans font-light text-white/80 ${
+                hero ? 'text-5xl sm:text-3xl md:text-4xl' : 'text-xl sm:text-3xl md:text-4xl'
+              } ${unit === '°' ? 'align-top' : 'ml-0.5'}`}
+            >
+              {unit}
+            </span>
+          </>
+        ) : (
+          <span
+            aria-label="Unavailable"
+            className={`font-sans font-light leading-none text-white/60 ${
+              hero
+                ? 'text-[80px] sm:text-5xl md:text-6xl lg:text-[64px]'
+                : 'text-4xl sm:text-5xl md:text-6xl lg:text-[64px]'
+            }`}
+          >
+            —
+          </span>
+        )}
       </div>
     </div>
   );
@@ -147,18 +169,18 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
       {/* Mobile: Hero Temp + Row of 3 */}
       {/* Desktop: Horizontal row of all 4 */}
       <div className="flex flex-col sm:flex-row sm:items-end gap-7 sm:gap-8 md:gap-10 lg:gap-16 mb-6 sm:mb-10">
-        <Metric label="Temperature" value={Math.round(data.temperature)} unit="°" hero delay={300} />
+        <Metric label="Temperature" value={data.temperature} unit="°" hero delay={300} />
 
         {/* Secondary Metrics Container - Row on Mobile */}
         <div className="flex flex-row justify-between sm:contents gap-4">
-          <Metric label="Feels Like" value={Math.round(data.feelsLike)} unit="°" delay={360} />
+          <Metric label="Feels Like" value={data.feelsLike} unit="°" delay={360} />
           <Metric
             label="Precipitation"
-            value={Math.round(data.precipitationChance)}
+            value={data.precipitationChance}
             unit="%"
             delay={420}
           />
-          <Metric label="Visibility" value={Math.round(data.visibility)} unit="mi" delay={480} />
+          <Metric label="Visibility" value={data.visibility} unit="mi" delay={480} />
         </div>
       </div>
     </div>

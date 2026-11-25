@@ -9,7 +9,7 @@ import type {
   WeatherFetchResult,
   DataStatus,
   WeatherState
-} from '@/types/weather';
+} from '../types/weather';
 
 // Configuration
 const NWS_STATIONS_URL = "https://api.weather.gov/stations/KSEA/observations/latest";
@@ -20,6 +20,62 @@ const FETCH_TIMEOUT_MS = 10000; // 10 second timeout
 // ============================================================================
 // UTILITIES
 // ============================================================================
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function celsiusToFahrenheit(celsius: number): number {
+  return (celsius * 9) / 5 + 32;
+}
+
+function parseMETARVisibility(visib: string | number | null | undefined): number | null {
+  if (isFiniteNumber(visib)) {
+    return visib >= 0 ? visib : null;
+  }
+
+  if (typeof visib !== 'string') {
+    return null;
+  }
+
+  const cleaned = visib.trim().replace(/^M/i, '').replace(/\+$/, '').replace(/SM$/i, '').trim();
+  if (!cleaned) {
+    return null;
+  }
+
+  // Mixed fraction e.g. "1 1/2"
+  const mixedMatch = cleaned.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+  if (mixedMatch) {
+    const whole = Number(mixedMatch[1]);
+    const num = Number(mixedMatch[2]);
+    const den = Number(mixedMatch[3]);
+    return den > 0 ? whole + num / den : null;
+  }
+
+  // Simple fraction e.g. "1/2"
+  const fracMatch = cleaned.match(/^(\d+)\/(\d+)$/);
+  if (fracMatch) {
+    const num = Number(fracMatch[1]);
+    const den = Number(fracMatch[2]);
+    return den > 0 ? num / den : null;
+  }
+
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+const METAR_PRECIP_CODES = ['RA', 'SN', 'DZ', 'SH', 'PL', 'GR', 'GS', 'SG'];
+
+function detectMETARPrecipitation(wxString: string): boolean {
+  const upper = wxString.toUpperCase();
+  return METAR_PRECIP_CODES.some(code => upper.includes(code));
+}
+
+function isSnowWeatherDescription(description: string | null): boolean {
+  if (!description) return false;
+  if (description.toLowerCase().includes('snow')) return true;
+  return /(?:^|[\s+-])(?:vc|mi|pr|bc|dr|bl|sh|ts|fz)?(?:sn|sg)/i.test(description);
+}
 
 async function fetchWithTimeout(
   url: string,
@@ -54,7 +110,15 @@ export async function getWeatherData(): Promise<WeatherData> {
     // Check if we got any data
     const hasData = weatherData.nws_observation !== null || weatherData.metar !== null;
     if (!hasData) {
-      dataStatus = 'error';
+      return {
+        state: 'DRY',
+        temperature: null,
+        feelsLike: null,
+        precipitationChance: null,
+        visibility: null,
+        timestamp: new Date().toISOString(),
+        dataStatus: 'error',
+      };
     }
 
     // Step 2: Extract parameters
@@ -63,25 +127,25 @@ export async function getWeatherData(): Promise<WeatherData> {
     // Step 3: Determine weather state
     const state = determineWeatherState(params);
 
-    // Step 4: Return formatted data
+    // Step 4: Return formatted data (preserve null for missing readings rather than coercing to 0)
     return {
       state,
-      temperature: params.temperature || 0,
-      feelsLike: params.feelsLike || 0,
+      temperature: params.temperature,
+      feelsLike: params.feelsLike,
       precipitationChance: params.hasPrecipitation ? 100 : 0,
-      visibility: params.visibilityMiles || 0,
+      visibility: params.visibilityMiles,
       timestamp: new Date().toISOString(),
       dataStatus,
     };
   } catch (error) {
     console.error('Error fetching weather data:', error);
-    // Return fallback data with error status
+    // Return fallback data with error status and explicit null readings
     return {
       state: 'DRY',
-      temperature: 0,
-      feelsLike: 0,
-      precipitationChance: 0,
-      visibility: 0,
+      temperature: null,
+      feelsLike: null,
+      precipitationChance: null,
+      visibility: null,
       timestamp: new Date().toISOString(),
       dataStatus: 'error',
     };
@@ -160,27 +224,26 @@ function extractParameters(weatherData: WeatherFetchResult): WeatherParameters {
   if (weatherData.nws_observation?.properties) {
     const nws = weatherData.nws_observation.properties;
 
-    // Visibility (convert meters to miles)
-    if (nws.visibility?.value) {
+    // Visibility (convert meters to miles; preserve valid 0 values)
+    if (isFiniteNumber(nws.visibility?.value) && nws.visibility.value >= 0) {
       params.visibilityMiles = nws.visibility.value / 1609.34;
     }
 
-    // Temperature (convert Celsius to Fahrenheit)
-    if (nws.temperature && nws.temperature.value !== null) {
-      params.temperature = (nws.temperature.value * 9/5) + 32;
-    }
+    // Temperature and feels like kept paired from NWS (primary source for apparent temp)
+    if (isFiniteNumber(nws.temperature?.value)) {
+      params.temperature = celsiusToFahrenheit(nws.temperature.value);
 
-    // Feels like temperature (convert Celsius to Fahrenheit)
-    if (nws.windChill && nws.windChill.value !== null) {
-      params.feelsLike = (nws.windChill.value * 9/5) + 32;
-    } else if (nws.heatIndex && nws.heatIndex.value !== null) {
-      params.feelsLike = (nws.heatIndex.value * 9/5) + 32;
-    } else {
-      params.feelsLike = params.temperature;
+      if (isFiniteNumber(nws.windChill?.value)) {
+        params.feelsLike = celsiusToFahrenheit(nws.windChill.value);
+      } else if (isFiniteNumber(nws.heatIndex?.value)) {
+        params.feelsLike = celsiusToFahrenheit(nws.heatIndex.value);
+      } else {
+        params.feelsLike = params.temperature;
+      }
     }
 
     // Cloud layers
-    if (nws.cloudLayers) {
+    if (Array.isArray(nws.cloudLayers)) {
       params.cloudCeilingFt = findCloudCeiling(nws.cloudLayers);
       params.cloudCoverPct = calculateCloudCover(nws.cloudLayers);
     }
@@ -192,38 +255,44 @@ function extractParameters(weatherData: WeatherFetchResult): WeatherParameters {
     }
 
     // Humidity
-    if (nws.relativeHumidity && nws.relativeHumidity.value !== null) {
+    if (isFiniteNumber(nws.relativeHumidity?.value)) {
       params.humidityPct = nws.relativeHumidity.value;
     }
   }
 
-  // Extract from METAR (override if available - more accurate)
+  // Extract from METAR (override aviation visibility/clouds; fallback only for paired temp/feelsLike)
   if (weatherData.metar && Array.isArray(weatherData.metar) && weatherData.metar.length > 0) {
     const metar = weatherData.metar[0];
 
-    // Visibility (already in statute miles)
-    if (metar.visib) {
-      params.visibilityMiles = parseFloat(metar.visib);
+    // Visibility (statute miles; handles numbers, "10+", fractions, and 0)
+    const metarVisib = parseMETARVisibility(metar.visib);
+    if (metarVisib !== null) {
+      params.visibilityMiles = metarVisib;
     }
 
-    // Temperature (convert Celsius to Fahrenheit)
-    if (metar.temp !== undefined) {
-      params.temperature = (metar.temp * 9/5) + 32;
+    // Fallback to METAR temperature only if NWS temperature was unavailable,
+    // keeping temperature and feelsLike sourced from the same observation
+    if (params.temperature === null && isFiniteNumber(metar.temp)) {
+      params.temperature = celsiusToFahrenheit(metar.temp);
+      params.feelsLike = params.temperature;
     }
 
     // Cloud ceiling
-    if (metar.clouds) {
+    if (Array.isArray(metar.clouds)) {
       params.cloudCeilingFt = parseMETARCeiling(metar.clouds);
       params.cloudCoverPct = parseMETARCloudCover(metar.clouds);
     }
 
-    // Precipitation
-    if (metar.wxString) {
-      params.hasPrecipitation = metar.wxString.includes('RA') || metar.wxString.includes('SN') || metar.wxString.includes('DZ');
+    // Precipitation (do not let non-precip wxString like "BR"/"FG" clear NWS rain)
+    if (metar.wxString && detectMETARPrecipitation(metar.wxString)) {
+      params.hasPrecipitation = true;
+      if (!params.weatherDescription) {
+        params.weatherDescription = metar.wxString;
+      }
     }
 
     // Humidity
-    if (metar.relh !== undefined) {
+    if (isFiniteNumber(metar.relh)) {
       params.humidityPct = metar.relh;
     }
   }
@@ -236,17 +305,19 @@ function findCloudCeiling(cloudLayers: CloudLayer[]): number | null {
 
   for (const layer of cloudLayers) {
     const amount = layer.amount || '';
-    let baseFt = layer.base?.value || null;
+    const rawBase = layer.base?.value;
 
-    if (baseFt !== null) {
-      // Convert meters to feet if needed (assume values < 1000 are already in feet)
-      baseFt = baseFt < 1000 ? baseFt : baseFt * 3.28084;
+    // BKN = broken (5/8 to 7/8), OVC = overcast (8/8)
+    if (isFiniteNumber(rawBase) && (amount === 'BKN' || amount === 'OVC')) {
+      // NWS base.value is meters AGL unless unitCode specifies feet
+      const unitCode = layer.base?.unitCode?.toLowerCase() ?? '';
+      const baseFt =
+        unitCode.includes('ft') || unitCode.includes('foot')
+          ? rawBase
+          : rawBase * 3.28084;
 
-      // BKN = broken (5/8 to 7/8), OVC = overcast (8/8)
-      if ((amount === 'BKN' || amount === 'OVC')) {
-        if (ceilingFt === null || baseFt < ceilingFt) {
-          ceilingFt = baseFt;
-        }
+      if (ceilingFt === null || baseFt < ceilingFt) {
+        ceilingFt = baseFt;
       }
     }
   }
@@ -279,10 +350,8 @@ function parseMETARCeiling(clouds: METARCloud[]): number | null {
 
   for (const cloud of clouds) {
     const cover = cloud.cover || '';
-    const base = cloud.base || 0;
-    const baseFt = base * 100; // Base is in hundreds of feet AGL
-
-    if (cover === 'BKN' || cover === 'OVC') {
+    if ((cover === 'BKN' || cover === 'OVC') && isFiniteNumber(cloud.base)) {
+      const baseFt = cloud.base * 100; // Base is in hundreds of feet AGL
       if (ceilingFt === null || baseFt < ceilingFt) {
         ceilingFt = baseFt;
       }
@@ -304,7 +373,7 @@ function parseMETARCloudCover(clouds: METARCloud[]): number | null {
 
   let maxCover = 0;
   for (const cloud of clouds) {
-    const cover = coverageMap[cloud.cover] || 0;
+    const cover = (cloud.cover && coverageMap[cloud.cover]) || 0;
     maxCover = Math.max(maxCover, cover);
   }
 
@@ -455,22 +524,25 @@ function getStatusText(score: number): string {
 // ============================================================================
 
 function determineWeatherState(params: WeatherParameters): WeatherState {
-  // Priority 1: Snowing (precipitation + temp <= 32°F)
-  if (params.hasPrecipitation && params.temperature !== null && params.temperature <= 32) {
-    return 'SNOWING';
-  }
+  // Priority 1 & 2: Active precipitation
+  if (params.hasPrecipitation) {
+    if (params.temperature !== null) {
+      // Priority 1: Snowing (precipitation + temp <= 32°F)
+      if (params.temperature <= 32) {
+        return 'SNOWING';
+      }
+      // Priority 2: Raining (precipitation + temp > 32°F)
+      return 'RAINING';
+    }
 
-  // Priority 2: Raining (precipitation + temp > 32°F)
-  if (params.hasPrecipitation && params.temperature !== null && params.temperature > 32) {
-    return 'RAINING';
+    // Active precipitation with missing temperature: infer snow from description/code, else rain
+    return isSnowWeatherDescription(params.weatherDescription) ? 'SNOWING' : 'RAINING';
   }
 
   // Priority 3: Rainier Out (no precipitation + high visibility score)
-  if (!params.hasPrecipitation) {
-    const visibilityResult = evaluateRainierVisibility(params);
-    if (visibilityResult.isVisible) {
-      return 'RAINIER_OUT';
-    }
+  const visibilityResult = evaluateRainierVisibility(params);
+  if (visibilityResult.isVisible) {
+    return 'RAINIER_OUT';
   }
 
   // Priority 4: Dry/Overcast (default)
