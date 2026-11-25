@@ -34,40 +34,36 @@
     .plate {
       position: absolute; inset: 0;
       width: 100%; height: 100%;
-      object-fit: cover; object-position: 38% 48%;
-      filter: contrast(1.04) saturate(0.88) brightness(0.98);
+      object-fit: cover; object-position: 60% 48%;
+      filter: contrast(1.07) saturate(1.12) brightness(1.03);
       animation: drift 28s ease-in-out infinite alternate;
     }
 
     .grade {
       position: absolute; inset: 0;
-      background: linear-gradient(180deg, rgba(168,190,204,0.14) 0%, rgba(92,114,128,0.12) 48%, rgba(30,38,48,0.24) 100%);
+      background: linear-gradient(180deg, rgba(190,214,228,0.06) 0%, transparent 50%, rgba(20,28,36,0.12) 100%);
     }
 
     .haze {
       position: absolute; left: -50%; width: 200%; filter: blur(22px);
-      animation: hazeSlide 54s linear infinite;
+      animation: hazeSlide 64s linear infinite;
     }
     .haze-far {
-      top: 18%; height: 28%; opacity: 0.72;
-      background: linear-gradient(90deg, rgba(214,226,236,0.12) 0%, transparent 30%, rgba(214,226,236,0.16) 60%, transparent 100%);
-      animation-duration: 78s; animation-direction: reverse;
+      top: 10%; height: 22%; opacity: 0.42;
+      background: linear-gradient(90deg, transparent 0%, rgba(226,238,246,0.14) 26%, transparent 56%, rgba(226,238,246,0.14) 80%, transparent 100%);
     }
-    .haze-near {
-      top: 46%; height: 32%;
-      background: linear-gradient(90deg, transparent 0%, rgba(216,228,238,0.16) 24%, rgba(216,228,238,0.04) 50%, rgba(216,228,238,0.16) 76%, transparent 100%);
-    }
+    .haze-near { display: none; }
 
     .grain {
-      position: absolute; inset: 0; opacity: 0.038; mix-blend-mode: overlay; pointer-events: none;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      position: absolute; inset: 0; opacity: 0.015; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
 
     .scrim {
       position: absolute; inset: 0;
       background:
-        radial-gradient(115% 72% at 0% 0%, rgba(22,28,36,0.68) 0%, rgba(22,28,36,0.28) 46%, transparent 72%),
-        linear-gradient(0deg, rgba(18,22,28,0.88) 0%, rgba(18,22,28,0.44) 32%, transparent 60%);
+        radial-gradient(90% 52% at 0% 0%, rgba(18,26,34,0.48) 0%, rgba(18,26,34,0.16) 42%, transparent 66%),
+        linear-gradient(0deg, rgba(14,20,26,0.74) 0%, rgba(14,20,26,0.28) 24%, transparent 46%);
     }
 
     .content {
@@ -144,7 +140,7 @@
 </head>
 <body>
   <article class="card" aria-label="Seattle, It's Dry share card">
-    <img class="plate" src="../public/images/dry.webp" alt="" />
+    <img class="plate" src="./plates/dry-2.png" alt="" />
     <div class="grade"></div>
     <div class="haze haze-far"></div>
     <div class="haze haze-near"></div>

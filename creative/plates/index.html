@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rain or Rainier — Seasonal Plate Comparison</title>
+  <style>
+    @font-face { font-family: 'DidotLocal'; src: url('../../public/fonts/Didot-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+    @font-face { font-family: 'DidotLocal'; src: url('../../public/fonts/Didot-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; }
+    @font-face { font-family: 'DidotLocal'; src: url('../../public/fonts/Didot-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../../public/fonts/Gotham-Book.ttf') format('truetype'); font-weight: 300; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../../public/fonts/Gotham-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0e131b;
+      color: #e8eef5;
+      font-family: 'GothamLocal', -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: clamp(24px, 4vw, 56px);
+      line-height: 1.5;
+    }
+
+    header {
+      max-width: 1480px;
+      margin: 0 auto 44px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    header h1 {
+      font-family: 'DidotLocal', Georgia, serif;
+      font-size: clamp(32px, 4vw, 52px);
+      color: #FAF6C2;
+      letter-spacing: -0.03em;
+      line-height: 1.05;
+      margin-bottom: 10px;
+    }
+    header p {
+      color: rgba(232, 238, 245, 0.72);
+      font-size: 15px;
+      max-width: 72ch;
+    }
+
+    main {
+      max-width: 1480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 52px;
+    }
+
+    section h2 {
+      font-family: 'DidotLocal', Georgia, serif;
+      font-size: 28px;
+      color: #fff;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+    section h2 span {
+      font-family: 'GothamLocal', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent, #F6C98B);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 24px;
+    }
+
+    .card {
+      background: #151c27;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card.recommended {
+      border-color: var(--accent, #F6C98B);
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+    }
+
+    .preview {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: #1a2230;
+      container-type: inline-size;
+    }
+    .preview img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .preview .scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(92% 52% at 0% 0%, rgba(12, 18, 30, 0.5) 0%, rgba(12, 18, 30, 0.16) 44%, transparent 68%),
+        linear-gradient(0deg, rgba(10, 14, 24, 0.72) 0%, rgba(10, 14, 24, 0.24) 24%, transparent 46%);
+    }
+    .preview .overlay {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      padding: 6.5cqw 7cqw 5.5cqw;
+      display: flex;
+      flex-direction: column;
+    }
+    .preview .title {
+      font-family: 'DidotLocal', Georgia, serif;
+      font-weight: 700;
+      color: #FAF6C2;
+      line-height: 0.92;
+      letter-spacing: -0.045em;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.48);
+    }
+    .preview .title .city { display: block; font-size: 6.2cqw; }
+    .preview .title .state { display: block; font-size: 9.2cqw; margin-top: 0.8cqw; }
+    .preview .spacer { flex: 1; }
+    .preview .rule {
+      height: 1px;
+      width: 82%;
+      margin-bottom: 2.2cqw;
+      background: linear-gradient(90deg, var(--accent, #F6C98B) 0%, transparent 100%);
+      opacity: 0.7;
+    }
+    .preview .metrics {
+      display: flex;
+      gap: 6cqw;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+    }
+    .preview .m-lbl {
+      font-family: 'DidotLocal', Georgia, serif;
+      font-style: italic;
+      font-size: 2.2cqw;
+      color: var(--accent, #F6C98B);
+    }
+    .preview .m-val {
+      font-size: 4.8cqw;
+      font-weight: 500;
+      line-height: 1.05;
+    }
+
+    .caption {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .caption-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .caption-title {
+      font-weight: 500;
+      font-size: 14px;
+      color: #fff;
+    }
+    .badge {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(255, 255, 255, 0.78);
+    }
+    .card.recommended .badge {
+      background: var(--accent, #F6C98B);
+      color: #101520;
+      font-weight: 600;
+    }
+    .caption p {
+      font-size: 13px;
+      color: rgba(232, 238, 245, 0.72);
+    }
+    .caption code {
+      font-size: 11.5px;
+      color: rgba(250, 246, 194, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Rain or Rainier — Seasonal Plate Candidates</h1>
+    <p>Side-by-side preview of current production imagery (<code>public/images/</code>) against Round 4 generated candidates (<code>creative/plates/</code>), rendered with the live Didot &amp; Gotham overlay and minimal focused scrims. Production files are untouched so Ryan can pick.</p>
+  </header>
+
+  <main>
+    <!-- RAINIER OUT -->
+    <section style="--accent:#F6C98B;">
+      <h2>Rainier is Out. <span>Warm Gold · Alpenglow</span></h2>
+      <div class="grid">
+        <article class="card">
+          <div class="preview">
+            <img src="../../public/images/rainier-out.webp" alt="Current production Rainier Out" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">Rainier is Out.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">64°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">64°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">0%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">10mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Current Production</span><span class="badge">Live</span></div>
+            <p>Telephoto Rainier summit filling the frame over downtown skyline.</p>
+            <code>public/images/rainier-out.webp</code>
+          </div>
+        </article>
+
+        <article class="card recommended">
+          <div class="preview">
+            <img src="./rainier-out-1.png" alt="Candidate 1 Rainier Out: Queen Anne golden hour" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">Rainier is Out.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">64°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">64°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">0%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">10mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 1 — Queen Anne Golden Hour</span><span class="badge">Recommended</span></div>
+            <p>Unites Space Needle, skyline, and molten-gold Rainier on the right third; deep cobalt upper-left gives effortless headline clarity.</p>
+            <code>creative/plates/rainier-out-1.png</code>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="preview">
+            <img src="./rainier-out-2.png" alt="Candidate 2 Rainier Out: Elliott Bay sunrise" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">Rainier is Out.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">64°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">64°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">0%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">10mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 2 — Elliott Bay Sunrise</span><span class="badge">Alternate</span></div>
+            <p>Minimalist calm over Puget Sound with warm golden water reflection and sapphire upper-left sky.</p>
+            <code>creative/plates/rainier-out-2.png</code>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- DRY -->
+    <section style="--accent:#D2E0EC;">
+      <h2>It's Dry. <span>Puget Sound Pewter · Crisp Overcast</span></h2>
+      <div class="grid">
+        <article class="card">
+          <div class="preview">
+            <img src="../../public/images/dry.webp" alt="Current production Dry" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Dry.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">54°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">54°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">0%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">10mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Current Production</span><span class="badge">Live</span></div>
+            <p>Kerry Park Space Needle through mist with autumn foliage framing.</p>
+            <code>public/images/dry.webp</code>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="preview">
+            <img src="./dry-1.png" alt="Candidate 1 Dry: Crisp Queen Anne overcast" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Dry.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">54°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">54°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">0%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">10mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 1 — Crisp Overcast Skyline</span><span class="badge">Alternate</span></div>
+            <p>Year-round daytime Seattle overcast over Elliott Bay and the Space Needle with sculpted silver clouds and zero muddy haze.</p>
+            <code>creative/plates/dry-1.png</code>
+          </div>
+        </article>
+
+        <article class="card recommended">
+          <div class="preview">
+            <img src="./dry-2.png" alt="Candidate 2 Dry: Lake Union reflection" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Dry.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">54°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">54°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">0%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">10mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 2 — Glassy Lake Union</span><span class="badge">Recommended</span></div>
+            <p>Calm pewter-slate reflection of the Space Needle across Lake Union; clean sky &amp; dark evergreens give effortless contrast without scrims.</p>
+            <code>creative/plates/dry-2.png</code>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- RAINING -->
+    <section style="--accent:#A5DBD0;">
+      <h2>It's Raining. <span>Deep Evergreen · Wet Slate</span></h2>
+      <div class="grid">
+        <article class="card">
+          <div class="preview">
+            <img src="../../public/images/raining.webp" alt="Current production Raining" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Raining.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">47°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">43°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">100%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">4mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Current Production</span><span class="badge">Live</span></div>
+            <p>Pacific Northwest evergreen forest in heavy diagonal rain.</p>
+            <code>public/images/raining.webp</code>
+          </div>
+        </article>
+
+        <article class="card recommended">
+          <div class="preview">
+            <img src="./raining-1.png" alt="Candidate 1 Raining: Puget Sound ferry in rain" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Raining.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">47°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">43°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">100%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">4mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 1 — Rain on Puget Sound</span><span class="badge">Recommended</span></div>
+            <p>Washington State Ferry crossing rain-rippled Sound water framed by dark wet cedar boughs on the left — unmistakably Seattle.</p>
+            <code>creative/plates/raining-1.png</code>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="preview">
+            <img src="./raining-2.png" alt="Candidate 2 Raining: Old-growth rainforest canopy" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Raining.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">47°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">43°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">100%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">4mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 2 — Old-Growth Emerald Canopy</span><span class="badge">Alternate</span></div>
+            <p>More vivid evolution of the forest direction: gleaming wet ferns and cedar needles with mossy shadow on the left.</p>
+            <code>creative/plates/raining-2.png</code>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SNOWING -->
+    <section style="--accent:#D8E8FF;">
+      <h2>It's Snowing. <span>Blue-Slate · Quiet Winter</span></h2>
+      <div class="grid">
+        <article class="card">
+          <div class="preview">
+            <img src="../../public/images/snowing.webp" alt="Current production Snowing" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Snowing.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">31°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">25°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">100%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">2mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Current Production</span><span class="badge">Live</span></div>
+            <p>Bright daytime Green Lake snow path &amp; bench (high-key sky needs stronger scrim for cream headline).</p>
+            <code>public/images/snowing.webp</code>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="preview">
+            <img src="./snowing-1.png" alt="Candidate 1 Snowing: Ballard neighborhood first snow" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Snowing.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">31°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">25°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">100%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">2mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 1 — Ballard First Snow</span><span class="badge">Alternate</span></div>
+            <p>Cozy Craftsman neighborhood street at winter blue hour with warm porch lights glowing on fresh snow.</p>
+            <code>creative/plates/snowing-1.png</code>
+          </div>
+        </article>
+
+        <article class="card recommended">
+          <div class="preview">
+            <img src="./snowing-2.png" alt="Candidate 2 Snowing: Green Lake blue hour" />
+            <div class="scrim"></div>
+            <div class="overlay">
+              <div class="title"><span class="city">Seattle,</span><span class="state">It's Snowing.</span></div>
+              <div class="spacer"></div><div class="rule"></div>
+              <div class="metrics">
+                <div><div class="m-lbl">Temperature</div><div class="m-val">31°</div></div>
+                <div><div class="m-lbl">Feels Like</div><div class="m-val">25°</div></div>
+                <div><div class="m-lbl">Precipitation</div><div class="m-val">100%</div></div>
+                <div><div class="m-lbl">Visibility</div><div class="m-val">2mi</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="caption">
+            <div class="caption-head"><span class="caption-title">Candidate 2 — Green Lake Blue Hour</span><span class="badge">Recommended</span></div>
+            <p>Keeps the Green Lake bench story while fixing mobile contrast naturally: deep winter-blue sky &amp; dark lake water let cream type sing.</p>
+            <code>creative/plates/snowing-2.png</code>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -44,11 +44,11 @@
     }
     .light { mix-blend-mode: screen; animation: breathe 16s ease-in-out infinite alternate; }
     .grain {
-      opacity: 0.036; mix-blend-mode: overlay;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      opacity: 0.015;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
     }
     .vignette {
-      background: radial-gradient(138% 102% at 50% 46%, transparent 52%, rgba(0, 0, 0, 0.45) 100%);
+      background: radial-gradient(146% 108% at 50% 46%, transparent 60%, rgba(0, 0, 0, 0.28) 100%);
     }
 
     #atmo { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
@@ -138,43 +138,43 @@
   <script>
     const SCENES = [
       {
-        id: 'RAINIER_OUT', label: 'Rainier is Out.', atmo: 'alpenglow',
-        poster: '../public/images/rainier-out.webp', video: '../public/videos/rainier-out.mp4',
-        pos: '52% 42%', filter: 'contrast(1.06) saturate(1.09) brightness(1.01)',
-        grade: 'linear-gradient(155deg, rgba(24,38,64,0.22) 0%, rgba(255,186,126,0.14) 44%, rgba(16,22,36,0.26) 100%)',
-        light: 'radial-gradient(52% 44% at 78% 20%, rgba(255,204,142,0.34) 0%, rgba(255,172,118,0.12) 45%, transparent 75%)',
-        scrim: 'radial-gradient(115% 65% at 0% 0%, rgba(16,22,38,0.62) 0%, rgba(16,22,38,0.24) 46%, transparent 72%), linear-gradient(0deg, rgba(12,16,28,0.82) 0%, rgba(12,16,28,0.4) 28%, transparent 56%)',
-        accent: '#F6C98B', glow: 'rgba(255, 196, 140, 0.38)',
+        id: 'RAINIER_OUT', label: 'Rainier is Out.', atmo: 'alpenglow', rate: 0.94,
+        poster: './plates/rainier-out-1.png', video: '../public/videos/rainier-out.mp4',
+        pos: '52% 42%', filter: 'contrast(1.07) saturate(1.15) brightness(1.02)',
+        grade: 'linear-gradient(155deg, rgba(20,36,64,0.08) 0%, rgba(255,190,130,0.07) 48%, rgba(16,22,36,0.12) 100%)',
+        light: 'radial-gradient(44% 38% at 76% 24%, rgba(255,208,148,0.22) 0%, rgba(255,178,120,0.06) 48%, transparent 76%)',
+        scrim: 'radial-gradient(92% 52% at 0% 0%, rgba(14,20,36,0.5) 0%, rgba(14,20,36,0.16) 44%, transparent 68%), linear-gradient(0deg, rgba(10,14,26,0.72) 0%, rgba(10,14,26,0.28) 22%, transparent 44%)',
+        accent: '#F6C98B', glow: 'rgba(255, 198, 138, 0.42)',
         data: { temp: 64, feels: 64, precip: 0, vis: 10 },
       },
       {
-        id: 'DRY', label: "It's Dry.", atmo: 'haze',
-        poster: '../public/images/dry.webp', video: '../public/videos/dry.mp4',
-        pos: '38% 48%', filter: 'contrast(1.04) saturate(0.88) brightness(0.98)',
-        grade: 'linear-gradient(180deg, rgba(168,190,204,0.14) 0%, rgba(92,114,128,0.12) 48%, rgba(30,38,48,0.22) 100%)',
-        light: 'radial-gradient(58% 42% at 66% 24%, rgba(214,228,238,0.2) 0%, transparent 76%)',
-        scrim: 'radial-gradient(120% 68% at 0% 0%, rgba(22,28,36,0.62) 0%, rgba(22,28,36,0.24) 46%, transparent 72%), linear-gradient(0deg, rgba(18,22,28,0.84) 0%, rgba(18,22,28,0.4) 30%, transparent 58%)',
-        accent: '#C9D6E2', glow: 'rgba(200, 214, 228, 0.24)',
+        id: 'DRY', label: "It's Dry.", atmo: 'haze', rate: 0.92,
+        poster: './plates/dry-2.png', video: '../public/videos/dry.mp4',
+        pos: '44% 48%', filter: 'contrast(1.07) saturate(1.14) brightness(1.04)',
+        grade: 'linear-gradient(180deg, rgba(190,214,228,0.06) 0%, transparent 48%, rgba(22,30,38,0.12) 100%)',
+        light: 'radial-gradient(46% 32% at 68% 20%, rgba(226,238,246,0.14) 0%, transparent 74%)',
+        scrim: 'radial-gradient(90% 50% at 0% 0%, rgba(18,26,34,0.48) 0%, rgba(18,26,34,0.16) 42%, transparent 66%), linear-gradient(0deg, rgba(14,20,26,0.72) 0%, rgba(14,20,26,0.28) 22%, transparent 44%)',
+        accent: '#D2E0EC', glow: 'rgba(196, 218, 234, 0.28)',
         data: { temp: 54, feels: 54, precip: 0, vis: 10 },
       },
       {
-        id: 'RAINING', label: "It's Raining.", atmo: 'rain',
-        poster: '../public/images/raining.webp', video: '../public/videos/raining.mp4',
-        pos: '46% 50%', filter: 'contrast(1.08) saturate(1.07) brightness(0.93)',
-        grade: 'linear-gradient(170deg, rgba(30,62,58,0.28) 0%, rgba(18,38,38,0.14) 52%, rgba(7,15,16,0.34) 100%)',
-        light: 'radial-gradient(48% 55% at 62% 16%, rgba(188,224,222,0.18) 0%, transparent 78%)',
-        scrim: 'radial-gradient(118% 68% at 0% 0%, rgba(7,15,15,0.68) 0%, rgba(7,15,15,0.3) 46%, transparent 72%), linear-gradient(0deg, rgba(5,11,12,0.86) 0%, rgba(5,11,12,0.42) 30%, transparent 58%)',
-        accent: '#9FD3C7', glow: 'rgba(120, 190, 178, 0.28)',
+        id: 'RAINING', label: "It's Raining.", atmo: 'rain', rate: 0.98,
+        poster: './plates/raining-1.png', video: '../public/videos/raining.mp4',
+        pos: '48% 50%', filter: 'contrast(1.09) saturate(1.16) brightness(0.99)',
+        grade: 'linear-gradient(170deg, rgba(22,58,52,0.12) 0%, transparent 52%, rgba(6,16,16,0.18) 100%)',
+        light: 'radial-gradient(42% 48% at 62% 18%, rgba(198,232,228,0.14) 0%, transparent 76%)',
+        scrim: 'radial-gradient(92% 52% at 0% 0%, rgba(6,14,14,0.54) 0%, rgba(6,14,14,0.2) 42%, transparent 66%), linear-gradient(0deg, rgba(4,11,12,0.74) 0%, rgba(4,11,12,0.3) 22%, transparent 44%)',
+        accent: '#A5DBD0', glow: 'rgba(128, 202, 190, 0.32)',
         data: { temp: 47, feels: 43, precip: 100, vis: 4 },
       },
       {
-        id: 'SNOWING', label: "It's Snowing.", atmo: 'snow',
-        poster: '../public/images/snowing.webp', video: '../public/videos/snowing.mp4',
-        pos: '58% 54%', filter: 'contrast(1.04) saturate(0.95) brightness(0.96)',
-        grade: 'linear-gradient(180deg, rgba(96,128,172,0.26) 0%, rgba(148,176,210,0.12) 48%, rgba(32,46,72,0.24) 100%)',
-        light: 'radial-gradient(54% 40% at 32% 28%, rgba(220,236,255,0.2) 0%, transparent 78%)',
-        scrim: 'radial-gradient(132% 80% at 0% 0%, rgba(18,28,48,0.8) 0%, rgba(18,28,48,0.44) 46%, transparent 74%), linear-gradient(0deg, rgba(16,24,42,0.88) 0%, rgba(16,24,42,0.52) 32%, transparent 60%)',
-        accent: '#CFE3FF', glow: 'rgba(170, 200, 240, 0.34)',
+        id: 'SNOWING', label: "It's Snowing.", atmo: 'snow', rate: 0.9,
+        poster: './plates/snowing-2.png', video: '../public/videos/snowing.mp4',
+        pos: '58% 54%', filter: 'contrast(1.08) saturate(1.08) brightness(1.02)',
+        grade: 'linear-gradient(180deg, rgba(110,148,196,0.09) 0%, transparent 45%, rgba(28,42,68,0.1) 100%)',
+        light: 'radial-gradient(48% 36% at 34% 28%, rgba(232,244,255,0.14) 0%, transparent 74%)',
+        scrim: 'radial-gradient(104% 58% at 0% 0%, rgba(16,26,46,0.58) 0%, rgba(16,26,46,0.24) 40%, transparent 62%), linear-gradient(0deg, rgba(14,22,40,0.74) 0%, rgba(14,22,40,0.34) 22%, transparent 42%)',
+        accent: '#D8E8FF', glow: 'rgba(176, 208, 248, 0.38)',
         data: { temp: 31, feels: 25, precip: 100, vis: 2 },
       },
     ];
@@ -199,7 +199,10 @@
         <div class="vignette"></div>
       `;
       const vid = el.querySelector('video');
-      if (vid) vid.addEventListener('canplay', () => vid.classList.add('ready'));
+      if (vid) {
+        vid.playbackRate = s.rate;
+        vid.addEventListener('playing', () => vid.classList.add('ready'));
+      }
       stage.appendChild(el);
       return { el, vid, scene: s };
     });
@@ -301,13 +304,12 @@
           p.x = (p.x + (0.008 + Math.sin(now * 0.0008 + p.p) * 0.014) * dt + 1.05) % 1.05;
           ctx.fillStyle = `rgba(242,248,255,${0.25 + p.d * 0.45})`;
           ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 1 + p.d * 2.8, 0, Math.PI * 2); ctx.fill();
-        } else {
-          p.x = (p.x + (currentAtmo === 'alpenglow' ? -0.004 : 0.006) * (0.5 + p.d) * dt + 1) % 1;
+        } else if (currentAtmo === 'alpenglow') {
+          p.x = (p.x - 0.004 * (0.5 + p.d) * dt + 1) % 1;
           p.y = (p.y - 0.003 * (0.4 + p.d) * dt + 1) % 1;
-          const rgb = currentAtmo === 'alpenglow' ? '255,224,174' : '216,228,238';
-          const a = (currentAtmo === 'alpenglow' ? 0.16 : 0.09) * (0.5 + 0.5 * Math.sin(now * 0.0008 + p.p));
-          ctx.fillStyle = `rgba(${rgb},${a})`;
-          ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 1.4 + p.d * 2.2, 0, Math.PI * 2); ctx.fill();
+          const a = 0.14 * (0.5 + 0.5 * Math.sin(now * 0.0008 + p.p));
+          ctx.fillStyle = `rgba(255,224,174,${a})`;
+          ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 1.3 + p.d * 2.0, 0, Math.PI * 2); ctx.fill();
         }
       }
       if (!reducedMotion) window.requestAnimationFrame(tick);
