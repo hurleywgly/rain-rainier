@@ -3,6 +3,10 @@ import type { WeatherState } from '@/types/weather';
 /**
  * Presentation-only art direction for each weather state ("season").
  * Nothing here affects how the state is determined — it only styles it.
+ *
+ * Principle: let the Seattle scene stay vivid and unobstructed; keep grading,
+ * scrims, and atmosphere subtle so they live inside the scene rather than
+ * veiling it.
  */
 export interface SeasonTheme {
   /** Poster still (optimized WebP) shown immediately and for reduced motion. */
@@ -13,95 +17,107 @@ export interface SeasonTheme {
   base: string;
   /** Focal point framing across portrait mobile and landscape desktop crops. */
   posterPosition: string;
-  /** Per-state filmic colour treatment applied to footage & poster plate. */
+  /** Per-state filmic colour treatment applied directly to footage & poster plate. */
   filter: string;
-  /** Colour-grade wash laid over the footage to unify it with the palette. */
+  /** Subtle playback pacing tailored to each scene's natural cadence. */
+  playbackRate: number;
+  /** Optical A/B dissolve duration (seconds) across loop boundaries. */
+  crossfadeSec: number;
+  /** Light directional colour wash — never dims or dulls the hero subject. */
   grade: string;
-  /** Directional ambient light layer (screen-blended, breathes gently). */
+  /** Localized ambient light shift matching each scene's real light source. */
   lightBloom: string;
-  /** Readability scrim — darkens behind the headline and the metrics row. */
+  /** Focused readability scrim protecting only headline & bottom metrics zones. */
   scrim: string;
   /** Accent used for labels, the rule, and small UI details. */
   accent: string;
-  /** Soft glow behind the headline so it lifts off busy footage. */
+  /** Soft glow behind the headline so it lifts cleanly without heavy dark scrims. */
   glow: string;
-  /** Subtle 35mm film grain opacity to unify video compression and overlays. */
+  /** Whisper-thin film grain opacity (kept low so scenes stay razor-sharp). */
   grainOpacity: number;
-  /** Which ambient layer to render on top of the footage. */
+  /** Which subtle ambient layer to render inside the scene. */
   atmosphere: 'alpenglow' | 'haze' | 'rain' | 'snow';
 }
 
 export const seasonThemes: Record<WeatherState, SeasonTheme> = {
-  // Clear, crisp alpine sky with warm golden-hour alpenglow from upper right.
+  // Vivid golden-hour alpenglow on Mount Rainier with crisp deep cobalt sky.
   RAINIER_OUT: {
     poster: '/images/rainier-out.webp',
     video: '/videos/rainier-out.mp4',
-    base: '#242e40',
+    base: '#202b3d',
     posterPosition: '52% 42%',
-    filter: 'contrast(1.06) saturate(1.09) brightness(1.01)',
+    filter: 'contrast(1.07) saturate(1.15) brightness(1.02)',
+    playbackRate: 0.94,
+    crossfadeSec: 1.35,
     grade:
-      'linear-gradient(155deg, rgba(24,38,64,0.22) 0%, rgba(255,186,126,0.14) 44%, rgba(255,154,96,0.08) 68%, rgba(16,22,36,0.26) 100%)',
+      'linear-gradient(155deg, rgba(20,36,64,0.1) 0%, rgba(255,190,130,0.08) 46%, rgba(16,22,36,0.12) 100%)',
     lightBloom:
-      'radial-gradient(52% 44% at 78% 20%, rgba(255,204,142,0.34) 0%, rgba(255,172,118,0.12) 45%, rgba(255,160,110,0) 75%), radial-gradient(40% 30% at 64% 48%, rgba(255,216,170,0.12) 0%, rgba(255,216,170,0) 70%)',
+      'radial-gradient(44% 38% at 76% 24%, rgba(255,208,148,0.24) 0%, rgba(255,178,120,0.08) 48%, rgba(255,160,110,0) 76%)',
     scrim:
-      'radial-gradient(115% 65% at 0% 0%, rgba(16,22,38,0.62) 0%, rgba(16,22,38,0.24) 46%, rgba(16,22,38,0) 72%), linear-gradient(0deg, rgba(12,16,28,0.82) 0%, rgba(12,16,28,0.4) 28%, rgba(12,16,28,0) 56%)',
+      'radial-gradient(92% 52% at 0% 0%, rgba(14,20,36,0.5) 0%, rgba(14,20,36,0.16) 44%, rgba(14,20,36,0) 68%), linear-gradient(0deg, rgba(10,14,26,0.72) 0%, rgba(10,14,26,0.28) 22%, rgba(10,14,26,0) 44%)',
     accent: '#F6C98B',
-    glow: 'rgba(255, 196, 140, 0.38)',
-    grainOpacity: 0.032,
+    glow: 'rgba(255, 198, 138, 0.42)',
+    grainOpacity: 0.014,
     atmosphere: 'alpenglow',
   },
-  // Puget Sound pewter — misty teal-grey overcast framing the Space Needle.
+  // Crisp, vivid Puget Sound pewter-teal skyline — no muddy desaturation or heavy haze veil.
   DRY: {
     poster: '/images/dry.webp',
     video: '/videos/dry.mp4',
-    base: '#313a42',
+    base: '#2c3740',
     posterPosition: '38% 48%',
-    filter: 'contrast(1.04) saturate(0.88) brightness(0.98)',
+    filter: 'contrast(1.07) saturate(1.14) brightness(1.04)',
+    playbackRate: 0.92,
+    crossfadeSec: 1.4,
     grade:
-      'linear-gradient(180deg, rgba(168,190,204,0.14) 0%, rgba(92,114,128,0.12) 48%, rgba(30,38,48,0.22) 100%)',
+      'linear-gradient(180deg, rgba(190,214,228,0.06) 0%, rgba(110,136,152,0) 48%, rgba(22,30,38,0.12) 100%)',
     lightBloom:
-      'radial-gradient(58% 42% at 66% 24%, rgba(214,228,238,0.2) 0%, rgba(188,208,220,0.08) 48%, rgba(188,208,220,0) 76%)',
+      'radial-gradient(46% 32% at 68% 20%, rgba(226,238,246,0.16) 0%, rgba(200,220,232,0.04) 48%, rgba(200,220,232,0) 74%)',
     scrim:
-      'radial-gradient(120% 68% at 0% 0%, rgba(22,28,36,0.62) 0%, rgba(22,28,36,0.24) 46%, rgba(22,28,36,0) 72%), linear-gradient(0deg, rgba(18,22,28,0.84) 0%, rgba(18,22,28,0.4) 30%, rgba(18,22,28,0) 58%)',
-    accent: '#C9D6E2',
-    glow: 'rgba(200, 214, 228, 0.24)',
-    grainOpacity: 0.036,
+      'radial-gradient(90% 50% at 0% 0%, rgba(18,26,34,0.48) 0%, rgba(18,26,34,0.16) 42%, rgba(18,26,34,0) 66%), linear-gradient(0deg, rgba(14,20,26,0.72) 0%, rgba(14,20,26,0.28) 22%, rgba(14,20,26,0) 44%)',
+    accent: '#D2E0EC',
+    glow: 'rgba(196, 218, 234, 0.28)',
+    grainOpacity: 0.015,
     atmosphere: 'haze',
   },
-  // Deep Pacific Northwest evergreen and wet slate with luminous rain mist.
+  // Deep luminous Pacific Northwest emerald forest with living rain cadence.
   RAINING: {
     poster: '/images/raining.webp',
     video: '/videos/raining.mp4',
-    base: '#121d1b',
+    base: '#12201d',
     posterPosition: '46% 50%',
-    filter: 'contrast(1.08) saturate(1.07) brightness(0.93)',
+    filter: 'contrast(1.09) saturate(1.16) brightness(0.99)',
+    playbackRate: 0.98,
+    crossfadeSec: 1.25,
     grade:
-      'linear-gradient(170deg, rgba(30,62,58,0.28) 0%, rgba(18,38,38,0.14) 52%, rgba(7,15,16,0.34) 100%)',
+      'linear-gradient(170deg, rgba(22,58,52,0.12) 0%, rgba(16,38,36,0.04) 50%, rgba(6,16,16,0.18) 100%)',
     lightBloom:
-      'radial-gradient(48% 55% at 62% 16%, rgba(188,224,222,0.18) 0%, rgba(140,188,186,0.06) 52%, rgba(140,188,186,0) 78%)',
+      'radial-gradient(42% 48% at 62% 18%, rgba(198,232,228,0.16) 0%, rgba(148,196,192,0.05) 50%, rgba(148,196,192,0) 76%)',
     scrim:
-      'radial-gradient(118% 68% at 0% 0%, rgba(7,15,15,0.68) 0%, rgba(7,15,15,0.3) 46%, rgba(7,15,15,0) 72%), linear-gradient(0deg, rgba(5,11,12,0.86) 0%, rgba(5,11,12,0.42) 30%, rgba(5,11,12,0) 58%)',
-    accent: '#9FD3C7',
-    glow: 'rgba(120, 190, 178, 0.28)',
-    grainOpacity: 0.04,
+      'radial-gradient(92% 52% at 0% 0%, rgba(6,14,14,0.54) 0%, rgba(6,14,14,0.2) 42%, rgba(6,14,14,0) 66%), linear-gradient(0deg, rgba(4,11,12,0.74) 0%, rgba(4,11,12,0.3) 22%, rgba(4,11,12,0) 44%)',
+    accent: '#A5DBD0',
+    glow: 'rgba(128, 202, 190, 0.32)',
+    grainOpacity: 0.018,
     atmosphere: 'rain',
   },
-  // Blue-slate winter quiet — sculpted dark-slate scrim lifts cream type off bright snow.
+  // Sparkling blue-slate winter quiet — focused corner scrims keep snow bright and vivid on mobile.
   SNOWING: {
     poster: '/images/snowing.webp',
     video: '/videos/snowing.mp4',
-    base: '#4e5b6e',
+    base: '#4a5a70',
     posterPosition: '58% 54%',
-    filter: 'contrast(1.04) saturate(0.95) brightness(0.96)',
+    filter: 'contrast(1.08) saturate(1.08) brightness(1.02)',
+    playbackRate: 0.9,
+    crossfadeSec: 1.45,
     grade:
-      'linear-gradient(180deg, rgba(96,128,172,0.26) 0%, rgba(148,176,210,0.12) 48%, rgba(32,46,72,0.24) 100%)',
+      'linear-gradient(180deg, rgba(110,148,196,0.09) 0%, rgba(160,192,228,0) 45%, rgba(28,42,68,0.1) 100%)',
     lightBloom:
-      'radial-gradient(54% 40% at 32% 28%, rgba(220,236,255,0.2) 0%, rgba(180,208,242,0.06) 52%, rgba(180,208,242,0) 78%)',
+      'radial-gradient(48% 36% at 34% 28%, rgba(232,244,255,0.16) 0%, rgba(196,220,248,0.04) 48%, rgba(196,220,248,0) 74%)',
     scrim:
-      'radial-gradient(132% 80% at 0% 0%, rgba(18,28,48,0.8) 0%, rgba(18,28,48,0.44) 46%, rgba(18,28,48,0) 74%), linear-gradient(0deg, rgba(16,24,42,0.88) 0%, rgba(16,24,42,0.52) 32%, rgba(16,24,42,0) 60%)',
-    accent: '#CFE3FF',
-    glow: 'rgba(170, 200, 240, 0.34)',
-    grainOpacity: 0.032,
+      'radial-gradient(104% 58% at 0% 0%, rgba(16,26,46,0.6) 0%, rgba(16,26,46,0.26) 40%, rgba(16,26,46,0) 62%), linear-gradient(0deg, rgba(14,22,40,0.74) 0%, rgba(14,22,40,0.34) 22%, rgba(14,22,40,0) 42%)',
+    accent: '#D8E8FF',
+    glow: 'rgba(176, 208, 248, 0.38)',
+    grainOpacity: 0.014,
     atmosphere: 'snow',
   },
 };

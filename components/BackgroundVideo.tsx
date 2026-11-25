@@ -11,7 +11,6 @@ interface BackgroundVideoProps {
   state: WeatherState;
 }
 
-const LOOP_CROSSFADE_SEC = 1.15;
 const STATE_CROSSFADE_MS = 1350;
 
 interface SceneLayerProps {
@@ -22,6 +21,8 @@ interface SceneLayerProps {
 
 function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
   const theme = seasonThemes[state];
+  const crossfadeSec = theme.crossfadeSec;
+  const crossfadeMs = Math.round(crossfadeSec * 1000);
   const deckARef = useRef<HTMLVideoElement>(null);
   const deckBRef = useRef<HTMLVideoElement>(null);
   const activeDeckRef = useRef<0 | 1>(0);
@@ -47,6 +48,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
 
     const startDeck = (video: HTMLVideoElement) => {
       video.currentTime = 0;
+      video.playbackRate = theme.playbackRate;
       // Autoplay can be refused (e.g. iOS Low Power Mode). The poster covers
       // the frame seamlessly, so refusal is handled silently.
       video.play().catch(() => {});
@@ -63,19 +65,20 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       const next = nextIndex === 0 ? deckA : deckB;
 
       const { duration, currentTime } = current;
-      // Only crossfade clips long enough to dissolve smoothly; shorter clips fall back to native loop.
-      if (!Number.isFinite(duration) || duration < LOOP_CROSSFADE_SEC * 2.4) return;
+      // Only crossfade clips long enough to dissolve smoothly; shorter clips fall back to ended restart.
+      if (!Number.isFinite(duration) || duration < crossfadeSec * 2.4) return;
 
       const remaining = duration - currentTime;
       // Warm up deck B once deck A is well underway and approaching the loop seam.
-      if (!deckBLoaded && remaining <= LOOP_CROSSFADE_SEC * 2.5) {
+      if (!deckBLoaded && remaining <= crossfadeSec * 2.6) {
         deckBLoaded = true;
         deckB.load();
       }
-      if (remaining > LOOP_CROSSFADE_SEC) return;
+      if (remaining > crossfadeSec) return;
 
       crossfadingRef.current = true;
       next.currentTime = 0;
+      next.playbackRate = theme.playbackRate;
       next
         .play()
         .then(() => {
@@ -96,7 +99,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
             current.currentTime = 0;
             setFadingFrom(null);
             crossfadingRef.current = false;
-          }, Math.round(LOOP_CROSSFADE_SEC * 1000) + 120);
+          }, crossfadeMs + 140);
         })
         .catch(() => {
           crossfadingRef.current = false;
@@ -111,6 +114,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       if (activeDeckRef.current !== deckIndex || crossfadingRef.current) return;
       const current = deckIndex === 0 ? deckA : deckB;
       current.currentTime = 0;
+      current.playbackRate = theme.playbackRate;
       current.play().catch(() => {});
     };
     const handleEndedA = () => handleEnded(0);
@@ -132,7 +136,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       deckA.pause();
       deckB.pause();
     };
-  }, [state, reducedMotion]);
+  }, [state, reducedMotion, crossfadeSec, crossfadeMs, theme.playbackRate]);
 
   const deckClass = (index: 0 | 1) => {
     const isIncoming = activeDeck === index && deckReady[index];
@@ -140,7 +144,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
     const zClass = isIncoming ? 'z-10' : 'z-0';
     const opacityClass = isIncoming || isOutgoing ? 'opacity-100' : 'opacity-0';
     // Only animate opacity on the incoming top deck so the outgoing deck stays solid beneath it.
-    const transitionClass = isIncoming ? 'transition-opacity duration-[1100ms] ease-linear' : '';
+    const transitionClass = isIncoming ? 'transition-opacity ease-in-out' : '';
     return `absolute inset-0 w-full h-full object-cover ${zClass} ${opacityClass} ${transitionClass}`;
   };
 
@@ -149,8 +153,10 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       className={`absolute inset-0 w-full h-full ${isIncoming ? 'animate-scene-crossfade' : ''}`}
       style={{ backgroundColor: theme.base }}
     >
-      {/* Media plate: poster + dual-deck seamless loop video */}
-      <div className="season-media-plane absolute inset-0 w-full h-full">
+      {/* Media plate: poster + dual-deck seamless loop video with subtle in-scene light life */}
+      <div
+        className={`season-media-plane season-life--${theme.atmosphere} absolute inset-0 w-full h-full`}
+      >
         {/* High-priority WebP poster — decoded asynchronously so text/overlay paint is never blocked */}
         <img
           src={theme.poster}
@@ -176,6 +182,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
               style={{
                 objectPosition: theme.posterPosition,
                 filter: theme.filter,
+                transitionDuration: `${crossfadeMs}ms`,
               }}
               autoPlay
               muted
@@ -193,6 +200,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
               style={{
                 objectPosition: theme.posterPosition,
                 filter: theme.filter,
+                transitionDuration: `${crossfadeMs}ms`,
               }}
               muted
               playsInline

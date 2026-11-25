@@ -89,50 +89,51 @@ export function Atmosphere({ kind }: AtmosphereProps) {
       const areaScale = Math.min(1.3, Math.max(0.55, (width * height) / (1280 * 800)));
 
       if (kind === 'rain') {
-        const count = Math.round(92 * areaScale);
+        const count = Math.round(64 * areaScale);
         for (let i = 0; i < count; i += 1) {
           const plane = rand();
           rainDrops.push({
             x: rand() * (width + 240) - 80,
             y: rand() * height,
-            len: 18 + plane * 44,
-            speed: 440 + plane * 620,
-            alpha: 0.08 + plane * 0.2,
-            width: 0.65 + plane * 0.9,
+            len: 16 + plane * 38,
+            speed: 420 + plane * 580,
+            alpha: 0.06 + plane * 0.16,
+            width: 0.6 + plane * 0.85,
             plane,
           });
         }
       } else if (kind === 'snow') {
-        const count = Math.round(78 * areaScale);
+        const count = Math.round(52 * areaScale);
         for (let i = 0; i < count; i += 1) {
           const depth = rand();
-          const soft = depth > 0.84;
+          const soft = depth > 0.86;
           snowFlakes.push({
             x: rand() * width,
             y: rand() * height,
-            r: soft ? 3.2 + rand() * 3.4 : 0.9 + depth * 2.1,
-            vy: 16 + depth * 42,
-            vx: 6 + depth * 12,
+            r: soft ? 2.8 + rand() * 3.0 : 0.9 + depth * 1.9,
+            vy: 15 + depth * 36,
+            vx: 5 + depth * 10,
             phase: rand() * Math.PI * 2,
-            sway: 10 + depth * 20,
-            alpha: soft ? 0.22 + rand() * 0.16 : 0.35 + depth * 0.45,
+            sway: 9 + depth * 18,
+            alpha: soft ? 0.2 + rand() * 0.14 : 0.34 + depth * 0.44,
             soft,
           });
         }
-      } else {
-        const count = Math.round((kind === 'alpenglow' ? 28 : 22) * areaScale);
+      } else if (kind === 'alpenglow') {
+        const count = Math.round(14 * areaScale);
         for (let i = 0; i < count; i += 1) {
           motes.push({
-            x: rand() * width,
-            y: rand() * height,
-            r: kind === 'alpenglow' ? 1.2 + rand() * 2.6 : 1.4 + rand() * 2.4,
-            vx: (kind === 'alpenglow' ? -4 : 6) + (rand() - 0.5) * 6,
-            vy: kind === 'alpenglow' ? -3 - rand() * 5 : -1.5 + rand() * 3,
+            x: width * 0.35 + rand() * width * 0.65,
+            y: rand() * height * 0.65,
+            r: 1.1 + rand() * 2.1,
+            vx: -3 + (rand() - 0.5) * 4,
+            vy: -2 - rand() * 4,
             phase: rand() * Math.PI * 2,
-            alpha: kind === 'alpenglow' ? 0.12 + rand() * 0.2 : 0.07 + rand() * 0.12,
+            alpha: 0.08 + rand() * 0.14,
           });
         }
       }
+      // 'haze' (DRY) keeps the canvas clean so the Seattle skyline stays crisp and vivid.
     };
 
     const resize = () => {
@@ -151,7 +152,9 @@ export function Atmosphere({ kind }: AtmosphereProps) {
 
       if (kind === 'rain') {
         // Slant matches the real PNW rain footage (falling upper-right to lower-left, ~14 deg)
+        // with a gentle 14-second shower cadence swell so the loop breathes organically.
         const slopeX = -0.25;
+        const cadence = 0.78 + 0.22 * Math.sin(now * 0.00045);
         ctx.lineCap = 'round';
         for (const drop of rainDrops) {
           if (dt > 0) {
@@ -164,7 +167,7 @@ export function Atmosphere({ kind }: AtmosphereProps) {
               drop.x = width + 80;
             }
           }
-          ctx.strokeStyle = `rgba(214, 240, 238, ${drop.alpha})`;
+          ctx.strokeStyle = `rgba(218, 244, 240, ${drop.alpha * cadence})`;
           ctx.lineWidth = drop.width;
           ctx.beginPath();
           ctx.moveTo(drop.x, drop.y);
@@ -273,20 +276,12 @@ export function Atmosphere({ kind }: AtmosphereProps) {
 
   return (
     <div className="absolute inset-0 overflow-hidden pointer-events-none">
-      {kind === 'alpenglow' && (
-        <>
-          <div className="atmo-alpenglow" />
-          <div className="atmo-sunshafts" />
-        </>
-      )}
-      {kind === 'haze' && (
-        <>
-          <div className="atmo-haze atmo-haze--far" />
-          <div className="atmo-haze atmo-haze--near" />
-        </>
-      )}
+      {kind === 'alpenglow' && <div className="atmo-alpenglow" />}
+      {kind === 'haze' && <div className="atmo-cloud-pass" />}
       {kind === 'rain' && <div className="atmo-rain-mist" />}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" aria-hidden="true" />
+      {kind !== 'haze' && (
+        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" aria-hidden="true" />
+      )}
     </div>
   );
 }
