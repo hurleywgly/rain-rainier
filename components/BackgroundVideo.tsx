@@ -10,69 +10,247 @@ interface BackgroundVideoProps {
   state: WeatherState;
 }
 
-export function BackgroundVideo({ state }: BackgroundVideoProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [videoLoaded, setVideoLoaded] = useState(false);
-  const reducedMotion = usePrefersReducedMotion();
+const LOOP_CROSSFADE_SEC = 1.15;
+const STATE_CROSSFADE_MS = 1350;
+
+interface SceneLayerProps {
+  state: WeatherState;
+  isIncoming: boolean;
+  reducedMotion: boolean;
+}
+
+function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
   const theme = seasonThemes[state];
+  const deckARef = useRef<HTMLVideoElement>(null);
+  const deckBRef = useRef<HTMLVideoElement>(null);
+  const activeDeckRef = useRef<0 | 1>(0);
+  const crossfadingRef = useRef(false);
+  const pauseTimerRef = useRef<number | null>(null);
+
+  const [activeDeck, setActiveDeck] = useState<0 | 1>(0);
+  const [deckReady, setDeckReady] = useState<[boolean, boolean]>([false, false]);
 
   useEffect(() => {
-    // Reset loaded state and restart video when state changes
-    setVideoLoaded(false);
-    const video = videoRef.current;
-    if (!video || reducedMotion) return;
-    video.load();
-    // Autoplay can be refused (e.g. iOS Low Power Mode). The poster still
-    // covers the screen, so this is not an error worth surfacing.
-    video.play().catch(() => {});
+    const deckA = deckARef.current;
+    const deckB = deckBRef.current;
+    activeDeckRef.current = 0;
+    crossfadingRef.current = false;
+    setActiveDeck(0);
+    setDeckReady([false, false]);
+
+    if (reducedMotion || !deckA || !deckB) return;
+
+    const startDeck = (video: HTMLVideoElement) => {
+      video.currentTime = 0;
+      // Autoplay can be refused (e.g. iOS Low Power Mode). The poster covers
+      // the frame seamlessly, so refusal is handled silently.
+      video.play().catch(() => {});
+    };
+
+    deckA.load();
+    deckB.load();
+    startDeck(deckA);
+
+    const onTimeUpdate = (deckIndex: 0 | 1) => {
+      if (activeDeckRef.current !== deckIndex || crossfadingRef.current) return;
+      const current = deckIndex === 0 ? deckA : deckB;
+      const nextIndex: 0 | 1 = deckIndex === 0 ? 1 : 0;
+      const next = nextIndex === 0 ? deckA : deckB;
+
+      const { duration, currentTime } = current;
+      // Only crossfade clips long enough to dissolve smoothly; shorter clips fall back to native loop.
+      if (!Number.isFinite(duration) || duration < LOOP_CROSSFADE_SEC * 2.4) return;
+      if (duration - currentTime > LOOP_CROSSFADE_SEC) return;
+
+      crossfadingRef.current = true;
+      next.currentTime = 0;
+      next
+        .play()
+        .then(() => {
+          activeDeckRef.current = nextIndex;
+          setActiveDeck(nextIndex);
+          setDeckReady(prev =>
+            nextIndex === 0 ? [true, prev[1]] : [prev[0], true]
+          );
+
+          if (pauseTimerRef.current !== null) {
+            window.clearTimeout(pauseTimerRef.current);
+          }
+          pauseTimerRef.current = window.setTimeout(() => {
+            current.pause();
+            current.currentTime = 0;
+            crossfadingRef.current = false;
+          }, Math.round(LOOP_CROSSFADE_SEC * 1000) + 120);
+        })
+        .catch(() => {
+          crossfadingRef.current = false;
+        });
+    };
+
+    const handleTimeA = () => onTimeUpdate(0);
+    const handleTimeB = () => onTimeUpdate(1);
+
+    deckA.addEventListener('timeupdate', handleTimeA);
+    deckB.addEventListener('timeupdate', handleTimeB);
+
+    return () => {
+      deckA.removeEventListener('timeupdate', handleTimeA);
+      deckB.removeEventListener('timeupdate', handleTimeB);
+      if (pauseTimerRef.current !== null) {
+        window.clearTimeout(pauseTimerRef.current);
+      }
+      deckA.pause();
+      deckB.pause();
+    };
   }, [state, reducedMotion]);
+
+  const anyVideoReady = !reducedMotion && (deckReady[0] || deckReady[1]);
+
+  return (
+    <div
+      className={`absolute inset-0 w-full h-full ${isIncoming ? 'animate-scene-crossfade' : ''}`}
+      style={{ backgroundColor: theme.base }}
+    >
+      {/* Media plate: poster + dual-deck seamless loop video */}
+      <div className="season-media-plane absolute inset-0 w-full h-full">
+        {/* High-priority WebP poster — appears immediately and carries reduced-motion mode */}
+        <img
+          src={theme.poster}
+          alt=""
+          fetchPriority="high"
+          decoding="sync"
+          className={`absolute inset-0 w-full h-full object-cover ${
+            !reducedMotion && !anyVideoReady ? 'animate-poster-drift' : ''
+          }`}
+          style={{
+            objectPosition: theme.posterPosition,
+            filter: theme.filter,
+          }}
+        />
+
+        {/* Dual-deck video loop: dissolves across the loop boundary with zero hard-cut seam */}
+        {!reducedMotion && (
+          <>
+            <video
+              ref={deckARef}
+              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1100ms] ease-linear ${
+                activeDeck === 0 && deckReady[0] ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                objectPosition: theme.posterPosition,
+                filter: theme.filter,
+              }}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="auto"
+              poster={theme.poster}
+              onCanPlay={() => setDeckReady(prev => [true, prev[1]])}
+            >
+              <source src={theme.video} type="video/mp4" />
+            </video>
+
+            <video
+              ref={deckBRef}
+              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1100ms] ease-linear ${
+                activeDeck === 1 && deckReady[1] ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{
+                objectPosition: theme.posterPosition,
+                filter: theme.filter,
+              }}
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              poster={theme.poster}
+              onCanPlay={() => setDeckReady(prev => [prev[0], true])}
+            >
+              <source src={theme.video} type="video/mp4" />
+            </video>
+          </>
+        )}
+      </div>
+
+      {/* Colour grade: pulls each piece of footage into its season's palette */}
+      <div className="absolute inset-0" style={{ background: theme.grade }} />
+
+      {/* Directional ambient light bloom matching each scene's real light source */}
+      <div
+        className="absolute inset-0 mix-blend-screen animate-light-breathe"
+        style={{ background: theme.lightBloom }}
+      />
+
+      {/* Ambient atmospheric depth plane (alpenglow, haze, rain, snow) */}
+      <div className="season-atmo-plane absolute inset-0">
+        <Atmosphere kind={theme.atmosphere} />
+      </div>
+
+      {/* Subtle 35mm film grain unifying video compression and overlays */}
+      <div
+        className="absolute inset-0 season-grain pointer-events-none"
+        style={{ opacity: theme.grainOpacity }}
+      />
+
+      {/* Readability scrim: sculpted behind headline and metrics */}
+      <div className="absolute inset-0" style={{ background: theme.scrim }} />
+
+      {/* Soft cinema vignette to frame the composition */}
+      <div className="absolute inset-0 season-vignette" />
+    </div>
+  );
+}
+
+export function BackgroundVideo({ state }: BackgroundVideoProps) {
+  const reducedMotion = usePrefersReducedMotion();
+  const [activeState, setActiveState] = useState<WeatherState>(state);
+  const [outgoingState, setOutgoingState] = useState<WeatherState | null>(null);
+
+  useEffect(() => {
+    if (state === activeState) return;
+
+    if (reducedMotion) {
+      setOutgoingState(null);
+      setActiveState(state);
+      return;
+    }
+
+    setOutgoingState(activeState);
+    setActiveState(state);
+
+    const timer = window.setTimeout(() => {
+      setOutgoingState(null);
+    }, STATE_CROSSFADE_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [state, activeState, reducedMotion]);
 
   return (
     <div
       className="fixed inset-0 w-full h-full overflow-hidden"
-      style={{ backgroundColor: theme.base }}
+      style={{ backgroundColor: seasonThemes[activeState].base }}
       aria-hidden="true"
     >
-      {/* Poster still — shown immediately, and on its own for reduced motion */}
-      <div
-        key={theme.poster}
-        className="absolute inset-0 w-full h-full bg-cover bg-center animate-season-in"
-        style={{ backgroundImage: `url(${theme.poster})` }}
-      />
-
-      {/* Video fades in over the poster once it can play */}
-      {!reducedMotion && (
-        <video
-          ref={videoRef}
-          className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-out ${
-            videoLoaded ? 'opacity-100' : 'opacity-0'
-          }`}
-          autoPlay
-          loop
-          muted
-          playsInline
-          preload="metadata"
-          poster={theme.poster}
-          onCanPlay={() => setVideoLoaded(true)}
-        >
-          <source src={theme.video} type="video/mp4" />
-        </video>
+      {outgoingState && (
+        <div className="absolute inset-0 z-0">
+          <SceneLayer
+            key={`out-${outgoingState}`}
+            state={outgoingState}
+            isIncoming={false}
+            reducedMotion={reducedMotion}
+          />
+        </div>
       )}
 
-      {/* Colour grade: pulls each piece of footage into its season's palette */}
-      <div
-        className="absolute inset-0 transition-[background] duration-1000"
-        style={{ background: theme.grade }}
-      />
-
-      {/* Ambient layer (light, haze, rain, snow) — static when motion is reduced */}
-      <Atmosphere kind={theme.atmosphere} />
-
-      {/* Readability scrim: shaped to sit behind the headline and metrics */}
-      <div className="absolute inset-0" style={{ background: theme.scrim }} />
-
-      {/* Soft vignette to frame the composition */}
-      <div className="absolute inset-0 season-vignette" />
+      <div className="absolute inset-0 z-10">
+        <SceneLayer
+          key={`in-${activeState}`}
+          state={activeState}
+          isIncoming={outgoingState !== null}
+          reducedMotion={reducedMotion}
+        />
+      </div>
     </div>
   );
 }
