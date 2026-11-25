@@ -97,5 +97,49 @@ Environment: Node `v24.22.1` (workspace `.nvmrc` specifies `22.23.4`), Next.js `
 
 ### Not Verified
 - **Visual browser rendering across physical/emulated viewports (390px, 640px, 768×1024, 820×1180, 1024×768, 1440×900):** Layout calculations and Tailwind breakpoint rules were verified analytically against container gutters and font metrics, not inspected in a headless browser screenshot pass.
-- **Live upstream NWS / METAR HTTP calls:** No live requests to `api.weather.gov` or `aviationweather.gov` were made during verification; extraction and threshold behavior were verified via unit tests against realistic NWS/METAR fixtures and `Documents/parameter_thresholds.csv`.
+- **Live upstream NWS / METAR HTTP calls:** No live requests to `api.weather.gov` or `aviationweather.gov` were made during Round 1 verification; extraction and threshold behavior were verified via unit tests against realistic NWS/METAR fixtures and `Documents/parameter_thresholds.csv`.
 - **`npm run lint`:** `eslint` is not installed in `package.json` (pre-existing).
+
+---
+
+## Round 2 — Threshold Correction & Creative Pass
+
+### 1. Restored PR #2 Production Visibility Thresholds *(commit `9763d36`)*
+- **What & Why:** Restored `origin/main`'s deliberately tuned PR #2 visibility cutoffs (`cloudCoverPct <= 75%`, `cloudCeilingFt >= 12,000 ft` critical / `>= 14,000 ft` optimal, `humidityPct < 70%` optimal / `< 85%` moderate) while retaining the named `VISIBILITY_THRESHOLDS` / `VISIBILITY_WEIGHTS` constants, meters-to-feet conversion fix, and `npm test` suite. Updated `tests/weather-visibility.test.ts` to assert both the CSV weights (35/30/20/10/5) and PR #2's tuned production cutoffs so "Rainier is Out" fires accurately on partially cloudy days with high broken decks.
+
+### 2. Video Feel, Colour Grading, Seamless Loops & Canvas Atmosphere *(commits `0af7089`, `7b47520`)*
+- **What & Why:**
+  - **Photography-calibrated grading (`lib/season-theme.ts`):** Inspected all 4 source plates (`public/images/*.png`) and tuned per-state CSS filmic filters, colour grades, directional `lightBloom` overlays (upper-right golden alpenglow matching sunlight on Rainier's glacier face; pewter-slate mist on Dry; deep evergreen wet forest contrast on Raining; crisp blue-slate winter scrim on Snowing), and focal `object-position` values (`52% 42%`, `38% 48%`, `46% 50%`, `58% 54%`) so portrait mobile crops frame the hero subject cleanly.
+  - **Zero-seam dual-deck loop dissolve (`components/BackgroundVideo.tsx`):** Added an A/B dual `<video>` deck that starts the standby deck `1.15s` before clip end and dissolves smoothly on top while keeping the outgoing deck opaque underneath (eliminating hard-cut loop seams and preventing poster bleed-through at dissolve midpoint), pausing the inactive deck after dissolve to save CPU/battery.
+  - **Smooth state crossfades & fast first frame (`components/BackgroundVideo.tsx`, `components/LoadingState.tsx`):** Mounted outgoing and incoming `SceneLayer`s across a `1250ms` crossfade when weather state changes; replaced CSS `background-image` posters with eager `fetchPriority="high"` `<img>` plates with slow Ken Burns drift while video buffers; unified all plates and `LoadingState` with subtle SVG `fractalNoise` 35mm film grain (`opacity: 0.032–0.04`).
+  - **Canvas atmospheric particle engine (`components/Atmosphere.tsx`):** Upgraded flat CSS repeating bars to a DPR-capped `<canvas>` + CSS atmosphere renderer (3-plane ~14° slanted rain matching the real footage angle, 3-plane sinusoidal drifting snow with soft foreground bokeh flakes, alpenglow sunshafts + golden motes, and multi-plane marine haze), pausing when hidden and drawing a single deterministic static frame under `prefers-reduced-motion: reduce`.
+
+### 3. Depth Parallax & Editorial Typography Rhythm *(commit `4291782`)*
+- **What & Why:**
+  - Added `lib/use-subtle-parallax.ts` driving damped pointer parallax via CSS custom properties (`--px`, `--py`, zero React re-renders, automatic idle RAF stop, disabled on touch devices and `prefers-reduced-motion`) across three planes: media (`-10px/-7px`, `scale(1.035)`), atmosphere (`-18px/-12px`), and directional light bloom (`+12px/+8px`).
+  - Tightened Didot headline leading (`0.92`), tracking (`-0.048em`), optical left margin (`-ml-[0.025em]`), subtle accent-glowing status dot (`animate-dot-pulse`), and left-to-right `scaleX` hairline rule reveal (`animate-rule-reveal`), preserving all existing copy, tone, fonts, and zero-control UX.
+
+### 4. Creative Derivatives (`creative/`, *commits `fe5fc7b`, `7b47520`*)
+Self-contained HTML files runnable directly by opening in a browser (using relative `../public/fonts`, `../public/images`, and `../public/videos` with `prefers-reduced-motion` support and zero buttons/controls):
+- **Animated Share Cards (1200×630):** `creative/share-rainier-out.html`, `creative/share-dry.html`, `creative/share-raining.html`, `creative/share-snowing.html`
+- **Seasonal Poster Frames (1080×1350):** `creative/poster-rainier-out.html`, `creative/poster-dry.html`, `creative/poster-raining.html`, `creative/poster-snowing.html`
+- **Looping Ambient Wall Display:** `creative/ambient-wall.html` (cycles all 4 states every 18s with smooth scene and typography crossfades, video/poster fallback, canvas atmosphere, and live Seattle local time)
+
+### What Was Tried & Dropped
+- **Simultaneous fade-out/fade-in on dual video decks:** Dropped during self-review (`7b47520`) because fading both decks simultaneously produces 75% combined alpha at midpoint, allowing the static poster underneath to ghost through. Replaced with an opaque bottom outgoing deck + top incoming dissolve (`z-10`) for 100% continuous luminance.
+- **Removing poster Ken Burns drift immediately on `onCanPlay`:** Dropped in `7b47520` because stripping `.animate-poster-drift` as the video started fading in caused a slight scale snap behind the semi-transparent incoming video.
+- **Parallax shifting on foreground typography:** Considered and dropped; keeping type stationary while shifting media, atmosphere, and light planes preserves instant legibility and feels far more refined.
+- **Pure CSS repeating-linear-gradient rain/snow tiling:** Replaced with organic multi-plane canvas rendering to eliminate visible repeating grid patterns and match the real footage's ~14° rain slant.
+
+### Round 2 Verification
+
+| Check | Command | Result | Notes |
+|---|---|---|---|
+| Automated tests | `npm test` | **PASS** (exit 0) | 3 suites, 16/16 passed (~119 ms), covering PR #2 tuned thresholds, CSV weights, extraction, and state priority. |
+| TypeScript check | `npx tsc --noEmit` | **PASS** (exit 0) | Zero type errors across app, components, lib, and tests. |
+| Production build | `npm run build` | **PASS** (exit 0) | Compiled in 1.7s, typecheck passed, 7/7 static pages generated (`/` 7.42 kB / 110 kB First Load JS; `/api/weather` `Revalidate 1m`). |
+| Live dev server smoke check | `npm run dev` + Node `fetch` | **PASS** | HTTP 200 on `/?state=DRY`, `/?state=RAINING`, `/?state=RAINIER_OUT`, `/?state=SNOWING`, `/api/weather` (returned live Seattle reading: `RAINIER_OUT`, 59°F, 10 mi, `fresh`), all 4 `/images/*.webp`, and all 4 `/videos/*.mp4`; zero server/compile warnings. |
+
+### Could Not Complete / Blocked
+- **Visual browser screenshots (`creative/screens/` at 390px and 1440px):** No browser automation tools (e.g., Playwright/browser MCP tools) are available in this Antigravity CLI session, and no headless browser package is installed in `package.json`. Per hard limits (no installing unrequested tools or invoking binaries outside this workspace), live PNG screenshots in `creative/screens/` could not be captured. Source photography plates (`public/images/*.png`) were inspected directly via `read_file`, live dev routes/assets were verified via `npm run dev` + HTTP checks, and a code/compositing self-review iteration was executed and committed (`7b47520`).
+
