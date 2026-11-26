@@ -1,5 +1,6 @@
 import type {
   WeatherData,
+  WeatherDisplayState,
   WeatherParameters,
   VisibilityResult,
   CloudLayer,
@@ -7,15 +8,14 @@ import type {
   NWSObservation,
   METARResponse,
   WeatherFetchResult,
-  DataStatus,
-  WeatherState
 } from '../types/weather';
 
 // Configuration
 const NWS_STATIONS_URL = "https://api.weather.gov/stations/KSEA/observations/latest";
 const AVIATION_METAR_URL = "https://aviationweather.gov/api/data/metar?ids=KSEA&format=json";
 const NWS_CONTACT_EMAIL = process.env.NWS_CONTACT_EMAIL || "contact@example.com";
-const FETCH_TIMEOUT_MS = 5000; // 5 second timeout per upstream request
+const FETCH_TIMEOUT_MS = 3000; // 3 second cap per upstream request
+const SECONDARY_SOURCE_GRACE_MS = 650; // Don't let one slow source stall the fast source
 const MEMORY_CACHE_TTL_MS = 60 * 1000; // 1 minute in-memory cache (matches route revalidate)
 
 let cachedWeather: { data: WeatherData; expiresAt: number } | null = null;
@@ -228,7 +228,13 @@ export async function getWeatherData(): Promise<WeatherData> {
 // DATA FETCHING
 // ============================================================================
 
-async function fetchWeatherData(): Promise<WeatherFetchResult> {
+function hasUsableMetarArray(metar: METARResponse[] | null): boolean {
+  return Array.isArray(metar) && metar.length > 0 && metar[0] !== null && typeof metar[0] === 'object';
+}
+
+async function fetchWeatherData(
+  secondaryGraceMs: number = SECONDARY_SOURCE_GRACE_MS
+): Promise<WeatherFetchResult> {
   const fetchNws = async (): Promise<NWSObservation | null> => {
     try {
       const response = await fetchWithTimeout(NWS_STATIONS_URL, {
@@ -268,11 +274,56 @@ async function fetchWeatherData(): Promise<WeatherFetchResult> {
     return null;
   };
 
-  const [nws_observation, metar] = await Promise.all([fetchNws(), fetchMetar()]);
+  // Start both upstream requests concurrently. Once one returns usable data, give the
+  // slower source only a short grace window so one slow upstream never blocks first paint.
+  const nwsPromise = fetchNws();
+  const metarPromise = fetchMetar();
+
+  let nwsResult: NWSObservation | null = null;
+  let metarResult: METARResponse[] | null = null;
+  let nwsDone = false;
+  let metarDone = false;
+
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    let graceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (graceTimer !== null) {
+        clearTimeout(graceTimer);
+        graceTimer = null;
+      }
+      resolve();
+    };
+
+    const scheduleGraceIfUsable = (hasUsable: boolean) => {
+      if (nwsDone && metarDone) {
+        finish();
+        return;
+      }
+      if (hasUsable && graceTimer === null) {
+        graceTimer = setTimeout(finish, secondaryGraceMs);
+      }
+    };
+
+    nwsPromise.then((res) => {
+      nwsResult = res;
+      nwsDone = true;
+      scheduleGraceIfUsable(res?.properties != null);
+    });
+
+    metarPromise.then((res) => {
+      metarResult = res;
+      metarDone = true;
+      scheduleGraceIfUsable(hasUsableMetarArray(res));
+    });
+  });
 
   return {
-    nws_observation,
-    metar,
+    nws_observation: nwsResult,
+    metar: metarResult,
     timestamp: new Date().toISOString(),
   };
 }
@@ -280,6 +331,14 @@ async function fetchWeatherData(): Promise<WeatherFetchResult> {
 // ============================================================================
 // PARAMETER EXTRACTION
 // ============================================================================
+
+function metarIndicatesClearSky(rawOb: string | null | undefined): boolean {
+  return typeof rawOb === 'string' && /\b(?:CLR|SKC|CAVOK|NCD)\b/i.test(rawOb);
+}
+
+function hasValidMetarCloudLayers(clouds: METARCloud[]): boolean {
+  return clouds.some(c => typeof c?.cover === 'string' && c.cover.trim().length > 0);
+}
 
 export function extractParameters(weatherData: WeatherFetchResult): WeatherParameters {
   const params: WeatherParameters = {
@@ -315,8 +374,11 @@ export function extractParameters(weatherData: WeatherFetchResult): WeatherParam
       }
     }
 
-    // Cloud layers
-    if (Array.isArray(nws.cloudLayers) && nws.cloudLayers.length > 0) {
+    // Cloud layers (only apply when NWS reports actual layer amounts)
+    if (
+      Array.isArray(nws.cloudLayers) &&
+      nws.cloudLayers.some(layer => typeof layer?.amount === 'string' && layer.amount.trim().length > 0)
+    ) {
       params.cloudCeilingFt = findCloudCeiling(nws.cloudLayers);
       params.cloudCoverPct = calculateCloudCover(nws.cloudLayers);
     }
@@ -351,7 +413,6 @@ export function extractParameters(weatherData: WeatherFetchResult): WeatherParam
         params.feelsLike = params.temperature;
       }
 
-      // Cloud ceiling & cover (ignore empty clouds array when the rest of the METAR is unusable)
       const hasOtherMetarSignal =
         metarVisib !== null ||
         isFiniteNumber(metar.temp) ||
@@ -359,9 +420,16 @@ export function extractParameters(weatherData: WeatherFetchResult): WeatherParam
         (typeof metar.wxString === 'string' && metar.wxString.trim().length > 0) ||
         (typeof metar.rawOb === 'string' && metar.rawOb.trim().length > 0);
 
-      if (Array.isArray(metar.clouds) && (metar.clouds.length > 0 || hasOtherMetarSignal)) {
-        params.cloudCeilingFt = parseMETARCeiling(metar.clouds);
-        params.cloudCoverPct = parseMETARCloudCover(metar.clouds);
+      // Cloud ceiling & cover: never let a partial METAR with empty clouds[] overwrite
+      // valid NWS ceiling/cloud cover unless rawOb explicitly reports clear sky (CLR/SKC/CAVOK/NCD).
+      if (Array.isArray(metar.clouds)) {
+        if (hasValidMetarCloudLayers(metar.clouds)) {
+          params.cloudCeilingFt = parseMETARCeiling(metar.clouds);
+          params.cloudCoverPct = parseMETARCloudCover(metar.clouds);
+        } else if (metar.clouds.length === 0 && metarIndicatesClearSky(metar.rawOb)) {
+          params.cloudCeilingFt = null;
+          params.cloudCoverPct = 0;
+        }
       }
 
       // Precipitation (do not let non-precip wxString like "BR"/"FG" clear NWS rain,
@@ -644,7 +712,7 @@ function getStatusText(score: number): string {
 // WEATHER STATE DETERMINATION
 // ============================================================================
 
-export function determineWeatherState(params: WeatherParameters): WeatherState {
+export function determineWeatherState(params: WeatherParameters): WeatherDisplayState {
   // Priority 1 & 2: Active precipitation
   if (params.hasPrecipitation === true) {
     if (params.temperature !== null) {
@@ -660,14 +728,17 @@ export function determineWeatherState(params: WeatherParameters): WeatherState {
     return isSnowWeatherDescription(params.weatherDescription) ? 'SNOWING' : 'RAINING';
   }
 
-  // Priority 3: Rainier Out (confirmed no precipitation + high visibility score)
-  if (params.hasPrecipitation === false) {
-    const visibilityResult = evaluateRainierVisibility(params);
-    if (visibilityResult.isVisible) {
-      return 'RAINIER_OUT';
-    }
+  // Unknown precipitation must NEVER claim "It's Dry"
+  if (params.hasPrecipitation === null) {
+    return 'UNKNOWN';
   }
 
-  // Priority 4: Dry/Overcast (default)
+  // Priority 3: Rainier Out (confirmed no precipitation + high visibility score)
+  const visibilityResult = evaluateRainierVisibility(params);
+  if (visibilityResult.isVisible) {
+    return 'RAINIER_OUT';
+  }
+
+  // Priority 4: Dry/Overcast (default when confirmed non-precipitating)
   return 'DRY';
 }

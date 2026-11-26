@@ -6,6 +6,12 @@ import { seasonThemes } from '@/lib/season-theme';
 import { Atmosphere } from '@/components/Atmosphere';
 import { usePrefersReducedMotion } from '@/lib/use-prefers-reduced-motion';
 import { useSubtleParallax } from '@/lib/use-subtle-parallax';
+import {
+  appendSceneTransition,
+  pruneOutgoingScenes,
+  shouldRestartEndedDeck,
+  type SceneEntry,
+} from '@/lib/video-loop';
 
 interface BackgroundVideoProps {
   state: WeatherState;
@@ -27,7 +33,9 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
   const deckBRef = useRef<HTMLVideoElement>(null);
   const activeDeckRef = useRef<0 | 1>(0);
   const crossfadingRef = useRef(false);
+  const handoffVersionRef = useRef(0);
   const pauseTimerRef = useRef<number | null>(null);
+  const deckBWarmupTimerRef = useRef<number | null>(null);
 
   const [activeDeck, setActiveDeck] = useState<0 | 1>(0);
   const [fadingFrom, setFadingFrom] = useState<0 | 1 | null>(null);
@@ -38,6 +46,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
     const deckB = deckBRef.current;
     activeDeckRef.current = 0;
     crossfadingRef.current = false;
+    handoffVersionRef.current += 1;
     setActiveDeck(0);
     setFadingFrom(null);
     setDeckReady([false, false]);
@@ -46,7 +55,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
 
     let deckBLoaded = false;
 
-    const startDeck = (video: HTMLVideoElement) => {
+    const restartDeck = (video: HTMLVideoElement) => {
       video.currentTime = 0;
       video.playbackRate = theme.playbackRate;
       // Autoplay can be refused (e.g. iOS Low Power Mode). The poster covers
@@ -54,9 +63,22 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       video.play().catch(() => {});
     };
 
+    const warmDeckB = () => {
+      if (deckBLoaded) return;
+      deckBLoaded = true;
+      deckB.load();
+    };
+
     // Primary deck already starts loading via preload="metadata" on the freshly keyed SceneLayer;
-    // avoid aborting/restarting it with a redundant load(), and lazy-load deck B only before the loop seam.
-    startDeck(deckA);
+    // warm deck B 1.4s after deck A begins playing so it is ready before the loop seam
+    // without competing with initial text/poster paint.
+    restartDeck(deckA);
+
+    const onDeckAPlaying = () => {
+      if (!deckBLoaded && deckBWarmupTimerRef.current === null) {
+        deckBWarmupTimerRef.current = window.setTimeout(warmDeckB, 1400);
+      }
+    };
 
     const onTimeUpdate = (deckIndex: 0 | 1) => {
       if (activeDeckRef.current !== deckIndex || crossfadingRef.current) return;
@@ -69,19 +91,25 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       if (!Number.isFinite(duration) || duration < crossfadeSec * 2.4) return;
 
       const remaining = duration - currentTime;
-      // Warm up deck B once deck A is well underway and approaching the loop seam.
       if (!deckBLoaded && remaining <= crossfadeSec * 2.6) {
-        deckBLoaded = true;
-        deckB.load();
+        warmDeckB();
       }
       if (remaining > crossfadeSec) return;
 
       crossfadingRef.current = true;
+      const version = ++handoffVersionRef.current;
       next.currentTime = 0;
       next.playbackRate = theme.playbackRate;
       next
         .play()
         .then(() => {
+          // Ignore stale resolution if the active deck already restarted on `ended` or unmounted.
+          if (handoffVersionRef.current !== version) {
+            next.pause();
+            next.currentTime = 0;
+            return;
+          }
+
           activeDeckRef.current = nextIndex;
           // Keep outgoing deck opaque underneath while incoming deck dissolves in on top
           // (true 100%-opaque optical dissolve with zero poster bleed-through).
@@ -102,36 +130,50 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
           }, crossfadeMs + 140);
         })
         .catch(() => {
+          if (handoffVersionRef.current !== version) return;
           crossfadingRef.current = false;
+          // If the visible deck ended or paused while standby play() failed, restart immediately.
+          if (current.ended || current.paused) {
+            restartDeck(current);
+          }
         });
     };
 
     const handleTimeA = () => onTimeUpdate(0);
     const handleTimeB = () => onTimeUpdate(1);
 
-    // Fallback when a clip is too short to crossfade or a backgrounded tab skips the seam window.
+    // Never allow the currently active deck to freeze on its last frame — even if a standby
+    // play() handoff is still pending or was rejected, immediately restart the active deck.
     const handleEnded = (deckIndex: 0 | 1) => {
-      if (activeDeckRef.current !== deckIndex || crossfadingRef.current) return;
+      if (!shouldRestartEndedDeck(activeDeckRef.current, deckIndex)) return;
       const current = deckIndex === 0 ? deckA : deckB;
-      current.currentTime = 0;
-      current.playbackRate = theme.playbackRate;
-      current.play().catch(() => {});
+      handoffVersionRef.current += 1;
+      crossfadingRef.current = false;
+      restartDeck(current);
     };
     const handleEndedA = () => handleEnded(0);
     const handleEndedB = () => handleEnded(1);
 
+    deckA.addEventListener('playing', onDeckAPlaying);
     deckA.addEventListener('timeupdate', handleTimeA);
     deckB.addEventListener('timeupdate', handleTimeB);
     deckA.addEventListener('ended', handleEndedA);
     deckB.addEventListener('ended', handleEndedB);
 
     return () => {
+      handoffVersionRef.current += 1;
+      deckA.removeEventListener('playing', onDeckAPlaying);
       deckA.removeEventListener('timeupdate', handleTimeA);
       deckB.removeEventListener('timeupdate', handleTimeB);
       deckA.removeEventListener('ended', handleEndedA);
       deckB.removeEventListener('ended', handleEndedB);
       if (pauseTimerRef.current !== null) {
         window.clearTimeout(pauseTimerRef.current);
+        pauseTimerRef.current = null;
+      }
+      if (deckBWarmupTimerRef.current !== null) {
+        window.clearTimeout(deckBWarmupTimerRef.current);
+        deckBWarmupTimerRef.current = null;
       }
       deckA.pause();
       deckB.pause();
@@ -248,39 +290,36 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
 export function BackgroundVideo({ state }: BackgroundVideoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const prevStateRef = useRef<WeatherState>(state);
-  const [outgoingState, setOutgoingState] = useState<WeatherState | null>(null);
+  const nextSceneIdRef = useRef(1);
+  const [scenes, setScenes] = useState<SceneEntry[]>(() => [{ id: 1, state }]);
 
   useSubtleParallax(containerRef);
 
   useEffect(() => {
-    const prev = prevStateRef.current;
-    if (state === prev) return;
-    prevStateRef.current = state;
-
-    if (reducedMotion) {
-      setOutgoingState(null);
-      return;
-    }
-
-    setOutgoingState(prev);
+    setScenes(prev =>
+      appendSceneTransition(prev, state, ++nextSceneIdRef.current, reducedMotion)
+    );
   }, [state, reducedMotion]);
 
-  // Dedicated cleanup timer keyed only on outgoingState so changing state
-  // never cancels the unmount of the previous scene's video and canvas layers.
+  // Dedicated cleanup timer keyed on scene count/latest id so changing state
+  // never cancels the unmount of outgoing scene videos and canvases, and outgoing
+  // scenes retain their exact React key so they never remount or freeze during fade-out.
+  const hasOutgoing = scenes.length > 1;
+  const latestSceneId = scenes[scenes.length - 1]?.id ?? 0;
+
   useEffect(() => {
-    if (!outgoingState) return;
+    if (!hasOutgoing) return;
     if (reducedMotion) {
-      setOutgoingState(null);
+      setScenes(prev => pruneOutgoingScenes(prev));
       return;
     }
 
     const timer = window.setTimeout(() => {
-      setOutgoingState(null);
+      setScenes(prev => pruneOutgoingScenes(prev));
     }, STATE_CROSSFADE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [outgoingState, reducedMotion]);
+  }, [hasOutgoing, latestSceneId, reducedMotion]);
 
   return (
     <div
@@ -289,25 +328,18 @@ export function BackgroundVideo({ state }: BackgroundVideoProps) {
       style={{ backgroundColor: seasonThemes[state].base }}
       aria-hidden="true"
     >
-      {outgoingState && (
-        <div className="absolute inset-0 z-0">
-          <SceneLayer
-            key={`out-${outgoingState}`}
-            state={outgoingState}
-            isIncoming={false}
-            reducedMotion={reducedMotion}
-          />
-        </div>
-      )}
-
-      <div className="absolute inset-0 z-10">
-        <SceneLayer
-          key={`in-${state}`}
-          state={state}
-          isIncoming={outgoingState !== null}
-          reducedMotion={reducedMotion}
-        />
-      </div>
+      {scenes.map((scene, index) => {
+        const isLatest = index === scenes.length - 1;
+        return (
+          <div key={scene.id} className={`absolute inset-0 ${isLatest ? 'z-10' : 'z-0'}`}>
+            <SceneLayer
+              state={scene.state}
+              isIncoming={isLatest && scenes.length > 1}
+              reducedMotion={reducedMotion}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 }

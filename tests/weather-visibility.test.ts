@@ -23,6 +23,11 @@ import {
   scoreVisibility,
   scoringEvaluation,
 } from '../lib/weather-service.ts';
+import {
+  appendSceneTransition,
+  pruneOutgoingScenes,
+  shouldRestartEndedDeck,
+} from '../lib/video-loop.ts';
 
 interface ThresholdRow {
   parameter: string;
@@ -386,6 +391,54 @@ describe('Parameter extraction & source consistency', () => {
     assert.equal(determineWeatherState(params), 'DRY');
   });
 
+  it('does not fall back to DRY when precipitation status is unknown', () => {
+    assert.equal(
+      determineWeatherState(clearParams({ hasPrecipitation: null })),
+      'UNKNOWN'
+    );
+  });
+
+  it('does not let partial METAR with empty clouds[] overwrite valid NWS ceiling or cloud cover', () => {
+    const fetchResult: WeatherFetchResult = {
+      timestamp: '2026-01-15T18:00:00Z',
+      nws_observation: {
+        properties: {
+          temperature: { value: 11 },
+          windChill: null,
+          heatIndex: null,
+          visibility: { value: 16093.4 },
+          relativeHumidity: { value: 65 },
+          textDescription: 'Overcast',
+          cloudLayers: [{ amount: 'OVC', base: { value: 1500 } }], // ~4921 ft, 100%
+        },
+      },
+      metar: [{ temp: 12, visib: '10+', clouds: [] }], // partial METAR, no rawOb CLR/SKC
+    };
+
+    const params = extractParameters(fetchResult);
+    assert.ok(params.cloudCeilingFt !== null);
+    assert.ok(Math.abs(params.cloudCeilingFt - 1500 * 3.28084) < 0.01);
+    assert.equal(params.cloudCoverPct, 100);
+    assert.equal(determineWeatherState(params), 'DRY');
+
+    // Explicit clear sky in METAR rawOb SHOULD clear NWS cloud layers
+    const clearMetarResult: WeatherFetchResult = {
+      ...fetchResult,
+      metar: [
+        {
+          rawOb: 'KSEA 151753Z 18005KT 10SM CLR 12/04 A3018',
+          temp: 12,
+          visib: '10+',
+          wxString: null,
+          clouds: [],
+        },
+      ],
+    };
+    const clearMetarParams = extractParameters(clearMetarResult);
+    assert.equal(clearMetarParams.cloudCeilingFt, null);
+    assert.equal(clearMetarParams.cloudCoverPct, 0);
+  });
+
   it('does not let non-precipitating METAR wxString clear NWS precipitation', () => {
     const fetchResult: WeatherFetchResult = {
       timestamp: '2026-01-15T18:00:00Z',
@@ -475,7 +528,7 @@ describe('API-level handling of empty, unusable, and partial responses', () => {
     );
   });
 
-  it('keeps precipitationChance null (not 0%) on partial NWS response missing textDescription', async () => {
+  it('returns UNKNOWN state (never DRY) and null precipitationChance on partial NWS missing textDescription', async () => {
     await withMockFetch(
       async (url) => {
         if (url.includes('api.weather.gov')) {
@@ -502,13 +555,13 @@ describe('API-level handling of empty, unusable, and partial responses', () => {
         assert.equal(res.body.temperature, 50);
         assert.equal(res.body.feelsLike, 50);
         assert.equal(res.body.precipitationChance, null);
-        // Must not claim RAINIER_OUT when precipitation status is unknown
-        assert.equal(res.body.state, 'DRY');
+        // Unknown precipitation must return UNKNOWN, never DRY or RAINIER_OUT
+        assert.equal(res.body.state, 'UNKNOWN');
       }
     );
   });
 
-  it('keeps precipitationChance null on partial METAR response lacking wxString/rawOb', async () => {
+  it('returns UNKNOWN state and null precipitationChance on partial METAR lacking wxString/rawOb', async () => {
     await withMockFetch(
       async (url) => {
         if (url.includes('api.weather.gov')) {
@@ -522,11 +575,79 @@ describe('API-level handling of empty, unusable, and partial responses', () => {
       async () => {
         const data = await getWeatherData();
         assert.equal(data.dataStatus, 'fresh');
+        assert.equal(data.state, 'UNKNOWN');
         assert.equal(data.temperature, 53.6);
         assert.equal(data.feelsLike, 53.6);
         assert.equal(data.precipitationChance, null);
         assert.equal(data.visibility, null);
       }
     );
+  });
+
+  it('does not let one slow upstream source block response when the other source is fast', async () => {
+    let slowTimer: ReturnType<typeof setTimeout> | null = null;
+    await withMockFetch(
+      async (url) => {
+        if (url.includes('api.weather.gov')) {
+          // Simulate stalled NWS source (2.5s)
+          return new Promise<Response>((resolve) => {
+            slowTimer = setTimeout(() => {
+              resolve(new Response('Too slow', { status: 504 }));
+            }, 2500);
+          });
+        }
+        // Fast METAR response
+        return new Response(
+          JSON.stringify([
+            {
+              icaoId: 'KSEA',
+              rawOb: 'KSEA 151753Z 18006KT 10SM FEW150 14/06 A3014',
+              temp: 14,
+              visib: '10+',
+              wxString: null,
+              relh: 58,
+              clouds: [{ cover: 'FEW', base: 15000 }],
+            },
+          ]),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      },
+      async () => {
+        const start = performance.now();
+        const data = await getWeatherData();
+        const elapsedMs = performance.now() - start;
+        if (slowTimer) clearTimeout(slowTimer);
+
+        assert.ok(elapsedMs < 1300, `Expected hedged fast return (<1300ms), got ${elapsedMs.toFixed(0)}ms`);
+        assert.equal(data.dataStatus, 'fresh');
+        assert.equal(data.state, 'RAINIER_OUT');
+        assert.equal(data.temperature, 57.2);
+      }
+    );
+  });
+});
+
+describe('Dual-deck loop & scene queue stability', () => {
+  it('preserves outgoing scene React key across transitions and prunes cleanly after dissolve', () => {
+    const initial = [{ id: 1, state: 'DRY' as const }];
+    const transitioning = appendSceneTransition(initial, 'RAINING', 2, false);
+    assert.deepEqual(transitioning, [
+      { id: 1, state: 'DRY' },
+      { id: 2, state: 'RAINING' },
+    ]);
+    // Outgoing scene kept id=1 (no remount!), incoming got id=2
+    const pruned = pruneOutgoingScenes(transitioning);
+    assert.deepEqual(pruned, [{ id: 2, state: 'RAINING' }]);
+
+    // Reduced motion swaps directly with no outgoing layer
+    const reduced = appendSceneTransition(initial, 'SNOWING', 3, true);
+    assert.deepEqual(reduced, [{ id: 3, state: 'SNOWING' }]);
+  });
+
+  it('restarts the active deck if ended fires before standby deck takes over', () => {
+    assert.equal(shouldRestartEndedDeck(0, 0), true);
+    assert.equal(shouldRestartEndedDeck(1, 1), true);
+    // Outgoing deck ending after standby already became active must NOT restart
+    assert.equal(shouldRestartEndedDeck(1, 0), false);
   });
 });

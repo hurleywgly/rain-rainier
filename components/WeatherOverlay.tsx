@@ -1,19 +1,26 @@
 'use client';
 
 import { useMemo, type CSSProperties } from 'react';
-import type { WeatherData, WeatherState } from '@/types/weather';
+import type { WeatherData, WeatherDisplayState, WeatherState } from '@/types/weather';
 import { seasonThemes } from '@/lib/season-theme';
 
 interface WeatherOverlayProps {
   data: WeatherData;
+  isUpdating?: boolean;
 }
 
-const stateTextMap: Record<WeatherState, string> = {
+const stateTextMap: Record<WeatherDisplayState, string> = {
   RAINING: "It's Raining.",
   RAINIER_OUT: "Rainier is Out.",
   DRY: "It's Dry.",
   SNOWING: "It's Snowing.",
+  UNKNOWN: 'Conditions Unknown.',
 };
+
+function resolveThemeState(state: WeatherDisplayState | null): WeatherState {
+  if (!state || state === 'UNKNOWN') return 'DRY';
+  return state;
+}
 
 function getTimeAgo(timestamp: string): string {
   const now = new Date();
@@ -92,17 +99,20 @@ function Metric({ label, value, unit, hero = false, delay }: MetricProps) {
   );
 }
 
-export function WeatherOverlay({ data }: WeatherOverlayProps) {
+export function WeatherOverlay({ data, isUpdating = false }: WeatherOverlayProps) {
   const timeAgo = useMemo(() => getTimeAgo(data.timestamp), [data.timestamp]);
   const isStale = data.dataStatus === 'stale';
   const isError = data.dataStatus === 'error';
-  const state = data.state ?? 'DRY';
-  const theme = seasonThemes[state];
+  const displayState: WeatherDisplayState | null = data.state;
+  const isUnknown = displayState === 'UNKNOWN';
+  const theme = seasonThemes[resolveThemeState(displayState)];
 
   const themeVars = {
     '--season-accent': theme.accent,
     '--season-glow': theme.glow,
   } as CSSProperties;
+
+  const headlineText = displayState ? stateTextMap[displayState] : 'Checking Sky…';
 
   return (
     <div
@@ -112,7 +122,7 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
       {/* Main headline - upper left */}
       {/* Monotonic fluid scale across mobile, tablet portrait/landscape, and desktop */}
       <h1
-        key={state}
+        key={displayState ?? 'loading'}
         aria-live="polite"
         className="short-landscape-headline font-serif font-bold text-cream leading-[0.92] tracking-[-0.048em] season-headline -ml-[0.025em]"
       >
@@ -123,7 +133,7 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
           className="short-landscape-state block text-[clamp(50px,14.5vw,64px)] sm:text-[clamp(68px,9.5vw,88px)] md:text-[clamp(80px,9.8vw,104px)] lg:text-[clamp(96px,9.8vw,180px)] xl:text-[clamp(112px,10.5vw,180px)] mt-1.5 sm:mt-2 animate-rise"
           style={{ animationDelay: '40ms' }}
         >
-          {stateTextMap[state]}
+          {headlineText}
         </span>
       </h1>
 
@@ -144,22 +154,26 @@ export function WeatherOverlay({ data }: WeatherOverlayProps) {
             }}
             aria-hidden="true"
           />
-          Updated {timeAgo}
+          {isUpdating ? 'Updating conditions…' : `Updated ${timeAgo}`}
         </span>
-        {(isError || isStale) && (
+        {(isError || isStale || isUnknown) && (
           <span className="inline-flex items-center gap-2" role="status">
             <span
               className={`w-1.5 h-1.5 rounded-full ${isError ? 'bg-amber-400' : 'bg-yellow-400'}`}
               aria-hidden="true"
             />
-            {isError ? 'Weather data may be unavailable' : 'Data may be outdated'}
+            {isError
+              ? 'Weather data may be unavailable'
+              : isUnknown
+                ? 'Precipitation status unavailable'
+                : 'Data may be outdated'}
           </span>
         )}
       </div>
 
       {/* Hairline rule in the season's accent — draws smoothly from left */}
       <div
-        key={`rule-${state}`}
+        key={`rule-${displayState ?? 'loading'}`}
         className="short-landscape-rule h-px w-full max-w-5xl mb-6 sm:mb-7 xl:mb-8 origin-left animate-rule-reveal"
         style={{
           animationDelay: '90ms',

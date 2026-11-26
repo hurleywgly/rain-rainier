@@ -4,23 +4,57 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { BackgroundVideo } from '@/components/BackgroundVideo';
 import { WeatherOverlay } from '@/components/WeatherOverlay';
-import { LoadingState } from '@/components/LoadingState';
 import { Footer } from '@/components/Footer';
-import { isWeatherState, type WeatherData } from '@/types/weather';
+import { isWeatherState, type WeatherData, type WeatherState } from '@/types/weather';
 
 const REFRESH_INTERVAL = 60 * 1000; // 1 minute in milliseconds
 // Focus and visibilitychange usually fire together when a tab returns; skip
 // back-to-back refetches inside this window.
 const MIN_REFETCH_GAP = 10 * 1000;
+const SESSION_CACHE_KEY = 'rain-or-rainier:last-weather';
+
+function createInitialPlaceholder(overrideState: WeatherState | null): WeatherData {
+  return {
+    state: overrideState,
+    temperature: null,
+    feelsLike: null,
+    precipitationChance: null,
+    visibility: null,
+    timestamp: new Date(0).toISOString(),
+    dataStatus: 'fresh',
+  };
+}
+
+function FirstPaintShell() {
+  return (
+    <main className="relative w-full h-viewport overflow-hidden">
+      <BackgroundVideo state="DRY" />
+      <WeatherOverlay data={createInitialPlaceholder(null)} isUpdating />
+      <Footer />
+    </main>
+  );
+}
 
 export default function Home() {
-  return <Suspense fallback={<LoadingState />}><WeatherHome /></Suspense>;
+  return (
+    <Suspense fallback={<FirstPaintShell />}>
+      <WeatherHome />
+    </Suspense>
+  );
 }
 
 function WeatherHome() {
   const searchParams = useSearchParams();
   const stateOverride = searchParams.get('state');
   const debug = searchParams.get('debug');
+
+  const resolvedDevOverride: WeatherState | null =
+    stateOverride &&
+    process.env.NODE_ENV === 'development' &&
+    isWeatherState(stateOverride.toUpperCase())
+      ? (stateOverride.toUpperCase() as WeatherState)
+      : null;
+
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -36,6 +70,22 @@ function WeatherHome() {
     debug?.toLowerCase() === 'true' || debug === '1';
 
   const lastFetchStartedAt = useRef(0);
+
+  // Hydrate last known weather from sessionStorage immediately on mount (if no dev override)
+  // so repeat checks render live values on frame 0 without waiting on network.
+  useEffect(() => {
+    if (resolvedDevOverride) return;
+    try {
+      const raw = window.sessionStorage.getItem(SESSION_CACHE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as WeatherData;
+      if (parsed && parsed.state) {
+        setWeatherData(prev => prev ?? { ...parsed, dataStatus: 'stale' });
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [resolvedDevOverride]);
 
   const fetchWeather = useCallback(async () => {
     const startTime = performance.now();
@@ -63,24 +113,35 @@ function WeatherHome() {
       });
       setLastUpdated(Date.now());
 
+      if (!resolvedDevOverride && data.state && data.dataStatus === 'fresh') {
+        try {
+          window.sessionStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(data));
+        } catch {
+          // Ignore storage quota/privacy errors
+        }
+      }
+
       // Allow overriding state via URL parameter for testing (e.g. ?state=SNOWING)
       // (dev builds only — the check is compiled out of production bundles)
-      if (stateOverride && process.env.NODE_ENV === 'development') {
-        const overrideState = stateOverride.toUpperCase();
-        if (isWeatherState(overrideState)) {
-          data.state = overrideState;
-        }
+      if (resolvedDevOverride) {
+        data.state = resolvedDevOverride;
       }
 
       setWeatherData(data);
       setError(false);
     } catch (err) {
       console.error('Error fetching weather:', err);
-      setError(true);
+      // If dev override is active, keep displaying the overridden scene even if upstream fails.
+      if (resolvedDevOverride) {
+        setWeatherData(prev => prev ?? createInitialPlaceholder(resolvedDevOverride));
+        setError(false);
+      } else {
+        setError(true);
+      }
     } finally {
       setLoading(false);
     }
-  }, [stateOverride]);
+  }, [resolvedDevOverride]);
 
   useEffect(() => {
     // Initial fetch
@@ -117,11 +178,7 @@ function WeatherHome() {
     };
   }, [fetchWeather]);
 
-  if (loading) {
-    return <LoadingState />;
-  }
-
-  if (error || !weatherData || !weatherData.state) {
+  if (!loading && (error || !weatherData || !weatherData.state)) {
     return (
       <main className="fixed inset-0 flex items-center justify-center bg-[radial-gradient(120%_90%_at_20%_0%,#3b4654_0%,#1c222b_55%,#12161c_100%)]">
         <div className="text-center space-y-4 px-6 animate-rise" role="alert">
@@ -143,10 +200,18 @@ function WeatherHome() {
     );
   }
 
+  // Render meaningful first paint immediately (headline, scene, metrics frame, footer)
+  // while /api/weather resolves — never block behind a full-screen spinner.
+  const activeData = weatherData ?? createInitialPlaceholder(resolvedDevOverride);
+  const sceneState: WeatherState =
+    activeData.state && activeData.state !== 'UNKNOWN'
+      ? activeData.state
+      : resolvedDevOverride ?? 'DRY';
+
   return (
     <main className="relative w-full h-viewport overflow-hidden">
-      <BackgroundVideo state={weatherData.state} />
-      <WeatherOverlay data={weatherData} />
+      <BackgroundVideo state={sceneState} />
+      <WeatherOverlay data={activeData} isUpdating={loading && !weatherData} />
       <Footer />
       {isDebugMode ? (
         <div className="absolute bottom-4 left-4 z-50 max-w-xs rounded-lg bg-black/70 p-3 text-xs font-mono text-white shadow-lg">

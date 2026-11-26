@@ -2,6 +2,8 @@ export const WEATHER_STATES = ['SNOWING', 'RAINING', 'RAINIER_OUT', 'DRY'] as co
 
 export type WeatherState = (typeof WEATHER_STATES)[number];
 
+export type WeatherDisplayState = WeatherState | 'UNKNOWN';
+
 export function isWeatherState(value: string): value is WeatherState {
   return (WEATHER_STATES as readonly string[]).includes(value);
 }
@@ -9,7 +11,7 @@ export function isWeatherState(value: string): value is WeatherState {
 export type DataStatus = 'fresh' | 'stale' | 'error';
 
 export interface WeatherData {
-  state: WeatherState | null;
+  state: WeatherDisplayState | null;
   temperature: number | null;
   feelsLike: number | null;
   precipitationChance: number | null;
