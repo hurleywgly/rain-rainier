@@ -11,6 +11,10 @@ const ALLOWED_FILES: Record<string, { relPath: string; contentType: string; isPi
   'raining-2.webp': { relPath: 'creative/plates/raining-2.webp', contentType: 'image/webp' },
   'snowing-1.webp': { relPath: 'creative/plates/snowing-1.webp', contentType: 'image/webp' },
   'snowing-2.webp': { relPath: 'creative/plates/snowing-2.webp', contentType: 'image/webp' },
+  'rainier-out-veo-web.mp4': { relPath: 'creative/loops/rainier-out-veo-web.mp4', contentType: 'video/mp4' },
+  'dry-veo-web.mp4': { relPath: 'creative/loops/dry-veo-web.mp4', contentType: 'video/mp4' },
+  'raining-veo-web.mp4': { relPath: 'creative/loops/raining-veo-web.mp4', contentType: 'video/mp4' },
+  'snowing-veo-web.mp4': { relPath: 'creative/loops/snowing-veo-web.mp4', contentType: 'video/mp4' },
   'living-plate.js': {
     relPath: 'creative/plates/living-plate.js',
     contentType: 'application/javascript; charset=utf-8',

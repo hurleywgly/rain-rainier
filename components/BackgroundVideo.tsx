@@ -15,22 +15,31 @@ import {
   type SceneEntry,
 } from '@/lib/video-loop';
 
+export type DevPlateMode = 'prod' | 'new' | 'veo';
+
 interface BackgroundVideoProps {
   state: WeatherState;
-  /** Dev-only flag (?plates=new): renders optimized WebP Living Plates instead of MP4 loops. */
-  useLivingPlates?: boolean;
+  /** Dev-only preview mode (?plates=new | ?plates=veo). Production always stays 'prod'. */
+  plateMode?: DevPlateMode;
 }
 
 const STATE_CROSSFADE_MS = 1350;
+
+const VEO_LOOP_FILES: Record<WeatherState, string> = {
+  RAINIER_OUT: 'rainier-out-veo-web.mp4',
+  DRY: 'dry-veo-web.mp4',
+  RAINING: 'raining-veo-web.mp4',
+  SNOWING: 'snowing-veo-web.mp4',
+};
 
 interface SceneLayerProps {
   state: WeatherState;
   isIncoming: boolean;
   reducedMotion: boolean;
-  useLivingPlates: boolean;
+  plateMode: DevPlateMode;
 }
 
-function SceneLayer({ state, isIncoming, reducedMotion, useLivingPlates }: SceneLayerProps) {
+function SceneLayer({ state, isIncoming, reducedMotion, plateMode }: SceneLayerProps) {
   const theme = seasonThemes[state];
   const crossfadeSec = theme.crossfadeSec;
   const crossfadeMs = Math.round(crossfadeSec * 1000);
@@ -45,6 +54,7 @@ function SceneLayer({ state, isIncoming, reducedMotion, useLivingPlates }: Scene
   const [activeDeck, setActiveDeck] = useState<0 | 1>(0);
   const [fadingFrom, setFadingFrom] = useState<0 | 1 | null>(null);
   const [deckReady, setDeckReady] = useState<[boolean, boolean]>([false, false]);
+  const [veoVideoPlaying, setVeoVideoPlaying] = useState(false);
 
   useEffect(() => {
     const deckA = deckARef.current;
@@ -55,8 +65,9 @@ function SceneLayer({ state, isIncoming, reducedMotion, useLivingPlates }: Scene
     setActiveDeck(0);
     setFadingFrom(null);
     setDeckReady([false, false]);
+    setVeoVideoPlaying(false);
 
-    if (reducedMotion || useLivingPlates || !deckA || !deckB) return;
+    if (reducedMotion || plateMode !== 'prod' || !deckA || !deckB) return;
 
     let deckBLoaded = false;
 
@@ -183,18 +194,38 @@ function SceneLayer({ state, isIncoming, reducedMotion, useLivingPlates }: Scene
       deckA.pause();
       deckB.pause();
     };
-  }, [state, reducedMotion, useLivingPlates, crossfadeSec, crossfadeMs, theme.playbackRate]);
+  }, [state, reducedMotion, plateMode, crossfadeSec, crossfadeMs, theme.playbackRate]);
 
-  if (useLivingPlates) {
+  if (plateMode === 'new' || plateMode === 'veo') {
     const spec = RECOMMENDED_LIVING_PLATES[state];
+    const veoSrc = `/api/dev-plate/${VEO_LOOP_FILES[state]}`;
+    const objectPosition = `${Math.round(spec.focus[0] * 100)}% ${Math.round(spec.focus[1] * 100)}%`;
+
     return (
       <div
         className={`absolute inset-0 w-full h-full ${isIncoming ? 'animate-scene-crossfade' : ''}`}
         style={{ backgroundColor: theme.base }}
       >
-        {/* Living Plate: motion lives inside the WebP scene pixels — zero overlay clutter */}
+        {/* Living Plate base (serves ?plates=new directly and gracefully backs ?plates=veo if MP4 is not yet generated) */}
         <div className="season-media-plane absolute inset-0 w-full h-full">
           <LivingPlate spec={spec} src={`/api/dev-plate/${spec.webpFile}`} />
+          {plateMode === 'veo' && !reducedMotion && (
+            <video
+              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
+                veoVideoPlaying ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{ objectPosition }}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="metadata"
+              onPlaying={() => setVeoVideoPlaying(true)}
+              onError={() => setVeoVideoPlaying(false)}
+            >
+              <source src={veoSrc} type="video/mp4" />
+            </video>
+          )}
         </div>
 
         {/* Focused corner readability scrim only, leaving the vivid living scene unobstructed */}
@@ -310,7 +341,7 @@ function SceneLayer({ state, isIncoming, reducedMotion, useLivingPlates }: Scene
   );
 }
 
-export function BackgroundVideo({ state, useLivingPlates = false }: BackgroundVideoProps) {
+export function BackgroundVideo({ state, plateMode = 'prod' }: BackgroundVideoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const nextSceneIdRef = useRef(1);
@@ -359,7 +390,7 @@ export function BackgroundVideo({ state, useLivingPlates = false }: BackgroundVi
               state={scene.state}
               isIncoming={isLatest && scenes.length > 1}
               reducedMotion={reducedMotion}
-              useLivingPlates={useLivingPlates}
+              plateMode={plateMode}
             />
           </div>
         );

@@ -225,5 +225,80 @@ Self-contained HTML files runnable directly by opening in a browser (using relat
 ### Could Not Complete / Blocked
 - **Browser screenshots in `creative/screens/` (390px and 1440px before/after):** Browser automation tools are still not exposed in this Antigravity CLI session and no headless browser package is installed in the workspace. Every generated plate (`creative/plates/*.png`) and current production plate (`public/images/*.png`) was visually inspected directly via `read_file`.
 
+---
+
+## Round 5 — Living Plates & Remaining Codex Fixes
+
+### 1. Codex Blockers Fixed *(commit `f8ab8e0`)*
+1. **Honest `UNKNOWN` state (`types/weather.ts`, `lib/weather-service.ts`, `components/WeatherOverlay.tsx`):** Added `WeatherDisplayState = WeatherState | 'UNKNOWN'`. Whenever `hasPrecipitation === null` (partial NWS missing `textDescription`, partial METAR missing `wxString`/`rawOb`), `determineWeatherState` returns `'UNKNOWN'` and renders `"Seattle, Conditions Unknown."` + `"Precipitation status unavailable"` — never `"It's Dry."`.
+2. **Partial METAR `clouds: []` protection (`lib/weather-service.ts`):** Empty `metar.clouds` no longer overwrites valid NWS `cloudCeilingFt` / `cloudCoverPct` with `null` / `0%` unless `metar.rawOb` explicitly reports `CLR`, `SKC`, `CAVOK`, or `NCD`.
+3. **Sub-1s meaningful first paint & hedged upstream race (`app/page.tsx`, `lib/weather-service.ts`):** Removed the full-screen blocking `<LoadingState />` spinner on initial load; renders the Seattle frame, headline, metrics shell, and footer immediately (hydrating last known weather from `sessionStorage` on repeat visits, or immediate `?state=` scene in dev). On the server, `fetchWeatherData` runs NWS and METAR concurrently with a `3s` timeout cap and a `650ms` secondary grace window once one upstream responds with usable data, so one slow source never blocks `/api/weather`.
+4. **Freeze-proof dual-deck video loop & non-remounting scene transitions (`lib/video-loop.ts`, `components/BackgroundVideo.tsx`):** Replaced `outgoingState` remounting with a stable-key scene queue (`appendSceneTransition` / `pruneOutgoingScenes`), added deferred `1.4s` Deck B warm-up, versioned handoff promises (`handoffVersionRef`), and unconditional active-deck restart on `ended` or rejected `play()` so the video can never freeze on its last frame.
+
+### 2. Low-Memory "Living Plate" System *(commits `c694ddb`, `71c6aec`)*
+- Converted all 8 candidate plates to high-fidelity WebP (`quality: 91, smartSubsample: false`, `1376×768`) while keeping source PNGs and leaving `public/` untouched:
+  - `rainier-out-1.webp`: **237.3 KB** (PNG 1,905 KB) | `rainier-out-2.webp`: **98.0 KB** (PNG 1,608 KB)
+  - `dry-1.webp`: **154.3 KB** (PNG 1,716 KB) | `dry-2.webp`: **124.7 KB** (PNG 1,577 KB)
+  - `raining-1.webp`: **258.0 KB** (PNG 1,942 KB) | `raining-2.webp`: **343.3 KB** (PNG 2,286 KB)
+  - `snowing-1.webp`: **290.6 KB** (PNG 2,071 KB) | `snowing-2.webp`: **272.8 KB** (PNG 2,076 KB)
+- Built a **24fps WebGL region-masked fragment shader** (`components/LivingPlate.tsx` + standalone `creative/plates/living-plate.js`) where all motion lives inside the photograph's pixels (water ripple displacement on Lake Union / Elliott Bay / Puget Sound / Green Lake, alpenglow warming on Rainier's snowfields, dual-phase flow-advected cloud drift on Dry, rain cadence + wet sheen on Raining, light-tinted multi-depth snowfall + lamp breath on Snowing). Auto-pauses off-screen (`IntersectionObserver`) and when tab hidden (`visibilitychange`), renders static WebP under `prefers-reduced-motion`, and falls back to periodic CSS breathing when opened over `file://`.
+- Wired into `creative/plates/index.html` and live app behind dev-only `?plates=new` via `/api/dev-plate/[file]` (returns `404` outside development).
+
+### Approach Comparison Table
+
+| Approach | Asset Size (4 states total) | Est. Runtime RAM / VRAM | CPU / GPU Load | Loop Seam Quality |
+|---|---:|---|---|---|
+| **WebP + WebGL Living Plate (`?plates=new`)** *(Recommended)* | **893 KB** total (`125–273 KB` each; 95–97% smaller than MP4) | **~4–6 MB VRAM** (1 decoded `1376×768` RGBA texture + 1 framebuffer) | **Very Low** (24fps cap, single pass; 0% when hidden/off-screen; ~1–3% mobile GPU) | **Mathematically seamless** (`C∞` periodic `8–11s` `sin/cos` + integer wrap; zero seam) |
+| **WebP + CSS Breathing Fallback (`file://`)** | **893 KB** total | **~4 MB** (1 decoded image bitmap) | **Minimal** (compositor-only `transform`/`filter`) | **Seamless** (periodic alternate ease), but no per-region water/cloud/rain motion |
+| **Current Production MP4 Dual-Deck Loops (`public/videos/`)** | **23,366 KB** (`4,077–7,465 KB` each + `956 KB` posters) | **~35–65 MB** (2 hardware H.264 decoder pipelines + frame buffers during dissolve) | **Moderate** (continuous 30fps video decode + 2× decode during 1.3s seam dissolve) | **Softened** via 1.25–1.45s A/B optical dissolve (real footage motion, heavier bandwidth/battery) |
+| **Generative Video (`gemini-omni-1.2-flash` + ffmpeg web encode)** | **~4–10 MB** est. (`1–2.5 MB` each @ 720p CRF 24 + posters) | **~20–35 MB** (single 720p H.264 decoder) | **Low–Moderate** (single 24fps 720p hardware decode) | **Near-seamless** (1.0s ffmpeg `xfade` tail-to-head blend; real organic cloud/water physics) |
+
+### Round 5 Recommendation per State
+- **Rainier Out:** `rainier-out-1.webp` (`237.3 KB`, 10s loop) — WebGL Living Plate is crisp, instant, and authentic (alpenglow breath + Elliott Bay shimmer).
+- **Dry:** `dry-2.webp` (`124.7 KB`, 10s loop) — Lake Union Space Needle reflection ripple + sky cloud advection look photographic and ultra-light.
+- **Raining:** `raining-1.webp` (`258.0 KB`, 8s loop) — Puget Sound ferry water ripples + rain cadence hold together cleanly without heavy video payloads.
+- **Snowing:** `snowing-2.webp` (`272.8 KB`, 9s loop) — Green Lake twilight water ripple + lamp-tinted falling snow feel magical at 273 KB.
+
+---
+
+## Round 6 — Veo / Gemini Omni Video Loops
+
+### Model Discovery & Pricing Confirmation
+- Live `GET /v1beta/models` confirmed **all `veo-*` preview/GA models (`veo-3.1-fast-generate-preview`, `veo-3.1-fast-generate-001`, `veo-3.0-fast-generate-001`, `veo-2.0-generate-001`) return `404 Not Found`** on the Gemini Developer API.
+- The active replacement listed by the API is **`gemini-omni-1.2-flash`** (alongside `gemini-omni-1.1-flash` and `gemini-omni-flash-preview`), invoked asynchronously via **`POST /v1beta/interactions`**.
+- Published pricing (`ai.google.dev`): `$12.00 / 1M` video output tokens (`5,792 tokens/sec` at `720p`) → **`~$0.07/sec`** (`~$0.57` per 8-second 720p clip, well under the `$0.30/sec` limit; **paid tier only, no Free Tier**).
+
+### Blocker & Spend Summary
+- Built `scripts/gen-loop.mjs` (reads `process.env.GEMINI_API_KEY` without ever printing it, enforces the `$10.00` hard cap against `creative/loops/veo-spend.md`, polls `/v1beta/interactions/{id}`, downloads MP4), `scripts/loop-encode.mjs` (ffmpeg `xfade` seamless loop + 720p silent H.264 `-an -movflags +faststart` + WebP poster), and wired `?plates=veo` in dev mode (falling back cleanly to the Living Plate until MP4s are generated).
+- Testing the first clip (`rainier-out-1`) returned immediate **`429 RESOURCE_EXHAUSTED`** because the configured `GEMINI_API_KEY` is on the **Free Tier** (`generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0` for `gemini-omni-1.2-flash`). Per budget and access-control limits, generation stopped immediately at **`$0.00` spent**.
+- Full call log: `creative/loops/veo-spend.md`.
+
+### Spend Table
+
+| # | State | Model | Duration / Res | Est. Cost | Running Total | Result |
+|---|---|---|---:|---:|---:|---|
+| 1 | `rainier-out` (PNG) | `gemini-omni-1.2-flash` | 8s / 720p | $0.00 | $0.00 | Blocked (`RESOURCE_EXHAUSTED`, Free Tier `limit: 0`) |
+| 2 | `rainier-out` (WebP) | `gemini-omni-1.2-flash` | 8s / 720p | $0.00 | $0.00 | Blocked (`RESOURCE_EXHAUSTED`, Free Tier `limit: 0`) |
+| 3 | Diagnostic probe | `gemini-omni-1.1-flash` | 3s / 720p | $0.00 | $0.00 | Confirmed Free Tier `limit: 0` on key; stopped |
+
+**Total Spent:** **`$0.00 USD`** (of `$10.00 USD` cap).
+
+### Recommendation: Living Plate vs Generative Video (per State)
+- **Dry (`dry-2`) & Rainier Out (`rainier-out-1`):** **Prefer Living Plate WebP (`125–237 KB`)** — both scenes are calm architectural/mountain compositions where pixel-level water shimmer, alpenglow warming, and cloud advection achieve 100% seamless zero-cost loops at ~5% of the file size and ~10% of the VRAM of video.
+- **Raining (`raining-1`) & Snowing (`snowing-2`):** **Worth testing `gemini-omni-1.2-flash` once billing is enabled on `GEMINI_API_KEY`** (est. ~$1.14 total for both 8s 720p clips via `scripts/gen-loop.mjs` + `scripts/loop-encode.mjs`) — organic falling rain splashes on Puget Sound and snowflakes drifting around the Green Lake lamp are where real generative video physics can shine most; until generated, the Living Plates provide an immediate, ultra-light baseline.
+
+### Round 5 & 6 Verification
+
+| Check | Command | Result | Notes |
+|---|---|---|---|
+| Automated tests | `npm test` | **PASS** (exit 0) | 5 suites, 26/26 tests passed (includes UNKNOWN state, partial METAR clouds[], 650ms hedged upstream race, and dual-deck loop/scene queue tests). |
+| TypeScript check | `npx tsc --noEmit` | **PASS** (exit 0) | Zero type errors. |
+| Production build | `npm run build` | **PASS** (exit 0) | Compiled cleanly, typecheck passed, 7/7 static pages generated (`/` 13.7 kB / 116 kB First Load JS). |
+
+### Could Not Complete / Blocked (Rounds 5 & 6)
+- **Paid video generation (`creative/loops/*-veo-*.mp4`):** Blocked by Free Tier `limit: 0` (`RESOURCE_EXHAUSTED`) on the current `GEMINI_API_KEY` for `gemini-omni-1.2-flash` / `1.1-flash` (and all `veo-*` models are 404 retired on `v1beta`). Ready to execute immediately once billing is enabled on the key (`node scripts/gen-loop.mjs ...` + `node scripts/loop-encode.mjs ...`).
+- **Browser screenshots (`creative/screens/round5/`, `creative/screens/round6/`):** No browser automation tools are exposed in this CLI session and no headless browser package is installed in the workspace.
+
+
 
 

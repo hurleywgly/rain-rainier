@@ -215,7 +215,7 @@
 <body>
   <header>
     <h1>Rain or Rainier — Living Plate Comparison</h1>
-    <p>Each candidate uses a single optimized WebP still (98–343 KB) animated in-scene by a 24fps WebGL region-masked fragment shader (auto-paused off-screen &amp; when hidden), compared against the current production MP4 video loops (4.0–7.5 MB each). For full WebGL previews inside the live app, open <code>http://localhost:3000/?state=RAINIER_OUT&amp;plates=new</code> (or <code>DRY</code>, <code>RAINING</code>, <code>SNOWING</code>) while running <code>npm run dev</code>.</p>
+    <p>Each candidate uses a single optimized WebP still (98–343 KB) animated in-scene by a 24fps WebGL region-masked fragment shader (auto-paused off-screen &amp; when hidden), compared against the current production MP4 video loops (4.0–7.5 MB each). For full-bleed previews inside the live app while running <code>npm run dev</code>, open <code>http://localhost:3000/?state=RAINIER_OUT&amp;plates=new</code> (Living Plates) or <code>?plates=veo</code> (Gemini Omni loops once generated via <code>scripts/gen-loop.mjs</code>).</p>
   </header>
 
   <main>
@@ -509,5 +509,54 @@
   </main>
 
   <script src="./living-plate.js"></script>
+  <script>
+    // Progressively add Gemini Omni / Veo loop comparison cards whenever encoded
+    // loops exist in creative/loops/<state>-veo-web.mp4 (served via /api/dev-plate/).
+    (function attachGeneratedVideoCards() {
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+      var entries = [
+        { sectionIndex: 0, file: 'rainier-out-veo-web.mp4', poster: './rainier-out-1.webp', state: 'Rainier is Out.', temp: '64°', feels: '64°', precip: '0%', vis: '10mi' },
+        { sectionIndex: 1, file: 'dry-veo-web.mp4', poster: './dry-2.webp', state: "It's Dry.", temp: '54°', feels: '54°', precip: '0%', vis: '10mi' },
+        { sectionIndex: 2, file: 'raining-veo-web.mp4', poster: './raining-1.webp', state: "It's Raining.", temp: '47°', feels: '43°', precip: '100%', vis: '4mi' },
+        { sectionIndex: 3, file: 'snowing-veo-web.mp4', poster: './snowing-2.webp', state: "It's Snowing.", temp: '31°', feels: '25°', precip: '100%', vis: '2mi' },
+      ];
+      var grids = document.querySelectorAll('main > section .grid');
+      entries.forEach(function (item) {
+        var grid = grids[item.sectionIndex];
+        if (!grid) return;
+        var url = '/api/dev-plate/' + item.file;
+        fetch(url, { method: 'HEAD' }).then(function (res) {
+          if (!res.ok) return;
+          var bytes = Number(res.headers.get('content-length') || 0);
+          var sizeLabel = bytes > 0 ? (bytes / 1024).toFixed(0) + ' KB silent MP4' : '720p silent MP4';
+          var card = document.createElement('article');
+          card.className = 'card';
+          card.innerHTML =
+            '<div class="preview">' +
+              '<video autoplay muted loop playsinline poster="' + item.poster + '">' +
+                '<source src="' + url + '" type="video/mp4" />' +
+              '</video>' +
+              '<div class="scrim"></div>' +
+              '<div class="overlay">' +
+                '<div class="title"><span class="city">Seattle,</span><span class="state">' + item.state + '</span></div>' +
+                '<div class="spacer"></div><div class="rule"></div>' +
+                '<div class="metrics">' +
+                  '<div><div class="m-lbl">Temperature</div><div class="m-val">' + item.temp + '</div></div>' +
+                  '<div><div class="m-lbl">Feels Like</div><div class="m-val">' + item.feels + '</div></div>' +
+                  '<div><div class="m-lbl">Precipitation</div><div class="m-val">' + item.precip + '</div></div>' +
+                  '<div><div class="m-lbl">Visibility</div><div class="m-val">' + item.vis + '</div></div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="caption">' +
+              '<div class="caption-head"><span class="caption-title">Generative Loop (Gemini Omni)</span><span class="badge">Veo / Omni MP4</span></div>' +
+              '<p>Image-to-video 720p loop encoded with ffmpeg tail-to-head crossfade from the recommended plate.</p>' +
+              '<div class="meta"><span>creative/loops/' + item.file + '</span><span>' + sizeLabel + '</span></div>' +
+            '</div>';
+          grid.appendChild(card);
+        }).catch(function () {});
+      });
+    })();
+  </script>
 </body>
 </html>

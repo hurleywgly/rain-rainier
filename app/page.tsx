@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { BackgroundVideo } from '@/components/BackgroundVideo';
+import { BackgroundVideo, type DevPlateMode } from '@/components/BackgroundVideo';
 import { WeatherOverlay } from '@/components/WeatherOverlay';
 import { Footer } from '@/components/Footer';
 import { isWeatherState, type WeatherData, type WeatherState } from '@/types/weather';
@@ -56,10 +56,13 @@ function WeatherHome() {
       ? (stateOverride.toUpperCase() as WeatherState)
       : null;
 
-  // Dev-only preview flag (?plates=new) — compiled out of production bundles
-  const useLivingPlates =
-    process.env.NODE_ENV === 'development' &&
-    platesParam?.toLowerCase() === 'new';
+  // Dev-only preview flag (?plates=new | ?plates=veo) — compiled out of production bundles
+  const plateMode: DevPlateMode =
+    process.env.NODE_ENV === 'development' && platesParam?.toLowerCase() === 'new'
+      ? 'new'
+      : process.env.NODE_ENV === 'development' && platesParam?.toLowerCase() === 'veo'
+        ? 'veo'
+        : 'prod';
 
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -216,7 +219,7 @@ function WeatherHome() {
 
   return (
     <main className="relative w-full h-viewport overflow-hidden">
-      <BackgroundVideo state={sceneState} useLivingPlates={useLivingPlates} />
+      <BackgroundVideo state={sceneState} plateMode={plateMode} />
       <WeatherOverlay data={activeData} isUpdating={loading && !weatherData} />
       <Footer />
       {isDebugMode ? (
