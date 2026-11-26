@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { WeatherState } from '@/types/weather';
 import { seasonThemes } from '@/lib/season-theme';
 import { Atmosphere } from '@/components/Atmosphere';
+import { LivingPlate } from '@/components/LivingPlate';
+import { RECOMMENDED_LIVING_PLATES } from '@/lib/living-plate-config';
 import { usePrefersReducedMotion } from '@/lib/use-prefers-reduced-motion';
 import { useSubtleParallax } from '@/lib/use-subtle-parallax';
 import {
@@ -15,6 +17,8 @@ import {
 
 interface BackgroundVideoProps {
   state: WeatherState;
+  /** Dev-only flag (?plates=new): renders optimized WebP Living Plates instead of MP4 loops. */
+  useLivingPlates?: boolean;
 }
 
 const STATE_CROSSFADE_MS = 1350;
@@ -23,9 +27,10 @@ interface SceneLayerProps {
   state: WeatherState;
   isIncoming: boolean;
   reducedMotion: boolean;
+  useLivingPlates: boolean;
 }
 
-function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
+function SceneLayer({ state, isIncoming, reducedMotion, useLivingPlates }: SceneLayerProps) {
   const theme = seasonThemes[state];
   const crossfadeSec = theme.crossfadeSec;
   const crossfadeMs = Math.round(crossfadeSec * 1000);
@@ -51,7 +56,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
     setFadingFrom(null);
     setDeckReady([false, false]);
 
-    if (reducedMotion || !deckA || !deckB) return;
+    if (reducedMotion || useLivingPlates || !deckA || !deckB) return;
 
     let deckBLoaded = false;
 
@@ -178,7 +183,25 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
       deckA.pause();
       deckB.pause();
     };
-  }, [state, reducedMotion, crossfadeSec, crossfadeMs, theme.playbackRate]);
+  }, [state, reducedMotion, useLivingPlates, crossfadeSec, crossfadeMs, theme.playbackRate]);
+
+  if (useLivingPlates) {
+    const spec = RECOMMENDED_LIVING_PLATES[state];
+    return (
+      <div
+        className={`absolute inset-0 w-full h-full ${isIncoming ? 'animate-scene-crossfade' : ''}`}
+        style={{ backgroundColor: theme.base }}
+      >
+        {/* Living Plate: motion lives inside the WebP scene pixels — zero overlay clutter */}
+        <div className="season-media-plane absolute inset-0 w-full h-full">
+          <LivingPlate spec={spec} src={`/api/dev-plate/${spec.webpFile}`} />
+        </div>
+
+        {/* Focused corner readability scrim only, leaving the vivid living scene unobstructed */}
+        <div className="absolute inset-0" style={{ background: theme.scrim }} />
+      </div>
+    );
+  }
 
   const deckClass = (index: 0 | 1) => {
     const isIncoming = activeDeck === index && deckReady[index];
@@ -287,7 +310,7 @@ function SceneLayer({ state, isIncoming, reducedMotion }: SceneLayerProps) {
   );
 }
 
-export function BackgroundVideo({ state }: BackgroundVideoProps) {
+export function BackgroundVideo({ state, useLivingPlates = false }: BackgroundVideoProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const nextSceneIdRef = useRef(1);
@@ -336,6 +359,7 @@ export function BackgroundVideo({ state }: BackgroundVideoProps) {
               state={scene.state}
               isIncoming={isLatest && scenes.length > 1}
               reducedMotion={reducedMotion}
+              useLivingPlates={useLivingPlates}
             />
           </div>
         );

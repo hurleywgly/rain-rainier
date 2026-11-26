@@ -46,6 +46,7 @@ export default function Home() {
 function WeatherHome() {
   const searchParams = useSearchParams();
   const stateOverride = searchParams.get('state');
+  const platesParam = searchParams.get('plates');
   const debug = searchParams.get('debug');
 
   const resolvedDevOverride: WeatherState | null =
@@ -54,6 +55,11 @@ function WeatherHome() {
     isWeatherState(stateOverride.toUpperCase())
       ? (stateOverride.toUpperCase() as WeatherState)
       : null;
+
+  // Dev-only preview flag (?plates=new) — compiled out of production bundles
+  const useLivingPlates =
+    process.env.NODE_ENV === 'development' &&
+    platesParam?.toLowerCase() === 'new';
 
   const [weatherData, setWeatherData] = useState<WeatherData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -210,7 +216,7 @@ function WeatherHome() {
 
   return (
     <main className="relative w-full h-viewport overflow-hidden">
-      <BackgroundVideo state={sceneState} />
+      <BackgroundVideo state={sceneState} useLivingPlates={useLivingPlates} />
       <WeatherOverlay data={activeData} isUpdating={loading && !weatherData} />
       <Footer />
       {isDebugMode ? (
