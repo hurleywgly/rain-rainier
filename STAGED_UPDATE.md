@@ -299,6 +299,37 @@ Self-contained HTML files runnable directly by opening in a browser (using relat
 - **Paid video generation (`creative/loops/*-veo-*.mp4`):** Blocked by Free Tier `limit: 0` (`RESOURCE_EXHAUSTED`) on the current `GEMINI_API_KEY` for `gemini-omni-1.2-flash` / `1.1-flash` (and all `veo-*` models are 404 retired on `v1beta`). Ready to execute immediately once billing is enabled on the key (`node scripts/gen-loop.mjs ...` + `node scripts/loop-encode.mjs ...`).
 - **Browser screenshots (`creative/screens/round5/`, `creative/screens/round6/`):** No browser automation tools are exposed in this CLI session and no headless browser package is installed in the workspace.
 
+---
+
+## Round 7 — social preview
+
+### Before / After
+- **`public/og-image.png`:**
+  - **Before:** 1680×945 (`598 KB`) 4-panel montage of the old production backgrounds with duplicated placeholder metrics (`58° 58° 60% 5mi` / `1mi`) and cramped small typography.
+  - **After:** Exact **1200×630** (`490 KB`, `< 600 KB` limit) single-scene hero card generated reproducibly via `scripts/build-og-image.mjs` from `creative/plates/rainier-out-1.png` (`1376×768`, trimmed 10px top / 36px bottom to exact 1.91:1). Leaves the golden-hour Space Needle, downtown skyline, Elliott Bay, and alpenglow Mount Rainier completely vivid with zero scrims, placing `"Seattle,"` / `"Rainier is Out."` in cream Didot Bold (`#FAF6C2`, native FreeType render of `public/fonts/Didot-Bold.ttf` with soft letter-only shadow) inside the open upper-left sky safe zone (`x=80`, `y=48..198`) clear of both landmarks and X/LinkedIn/iMessage center crops.
+  - **Square OG decision (`og-square.png`):** Intentionally omitted. A single 1200×630 landscape card is the native ratio across X `summary_large_image`, LinkedIn, Slack, Discord, and iMessage, avoids scrapers selecting an unexpected secondary image, and keeps both the Space Needle and Mount Rainier in frame without cropping off half the panorama.
+- **`app/layout.tsx` metadata:**
+  - **Before:** Description used hype words (`"Find out instantly with beautiful, real-time Seattle weather."`), `openGraph.title` repeated `"| Seattle Weather"`, `openGraph.images` declared `1680×945` and described the old 4-panel image, and `twitter.images` lacked `alt`.
+  - **After:** Short OG/Twitter title (`"Rain or Rainier"`), plain/wry 98-char description with zero hype words or emoji, `metadataBase` + canonical `/`, `openGraph.images` updated to `1200×630` with accurate `alt`, `twitter` `summary_large_image` with `@rywigs` creator and matching `alt`, and `viewport.themeColor: "#1c222b"`.
+
+### 3 Description Copy Options (≤ 155 chars, no hype words, no emoji)
+1. **Wired (98 chars):** `"Is it raining, or is Rainier out? The only two Seattle weather questions, live from NWS and METAR."`
+2. **Ultra-spare (93 chars):** `"Is it raining, or is Rainier out? Live Seattle conditions from NWS and Sea-Tac. Nothing else."`
+3. **Utility-forward (116 chars):** `"Is it raining, or is Rainier out? Real-time Seattle weather and Mount Rainier visibility, scored from NWS and METAR."`
+
+*(Note: External files outside this repo—`~/ryos/packages/ryan-voice/VOICE.md`, `~/ryos/output/agy-neon-test/og-source-rainier.png`, and `~/Downloads/rain-or-rainier-gifs/`—were not accessible due to workspace-only read permissions, so copy was grounded in the prompt's voice guidance + repo docs and the image was built directly from `creative/plates/rainier-out-1.png`.)*
+
+### Round 7 Verification
+
+| Check | Command | Result | Notes |
+|---|---|---|---|
+| Image dimensions & size | `ffprobe` + `stat` on `public/og-image.png` | **PASS** | `1200×630` PNG, `501,750` bytes (`490.0 KB`, `< 600 KB`). Visually inspected via `read_file`. |
+| Automated tests | `npm test` | **PASS** (exit 0) | 5 suites, 26/26 tests passed. |
+| TypeScript check | `npx tsc --noEmit` | **PASS** (exit 0) | Zero type errors. |
+| Production build | `npm run build` | **PASS** (exit 0) | Compiled cleanly, typecheck passed, 7/7 static pages generated. |
+| Built HTML `<head>` tags | Inspected `.next/server/app/index.html` | **PASS** | Confirmed exact `og:title`, `og:description`, `og:url`, `og:site_name`, `og:locale`, `og:type`, `og:image` (`https://rain-or-rainier.netlify.app/og-image.png`), `og:image:width` (`1200`), `og:image:height` (`630`), `og:image:alt`, `twitter:card` (`summary_large_image`), `twitter:creator` (`@rywigs`), `twitter:title`, `twitter:description`, `twitter:image`, `twitter:image:alt`, and `theme-color`. |
+
+
 
 
 

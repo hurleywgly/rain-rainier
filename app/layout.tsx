@@ -3,34 +3,48 @@ import { didot, gotham } from "./fonts";
 import "./globals.css";
 import { PostHogProvider } from "./providers/posthog-provider";
 
+const SITE_URL = "https://rain-or-rainier.netlify.app";
+const SITE_DESCRIPTION =
+  "Is it raining, or is Rainier out? The only two Seattle weather questions, live from NWS and METAR.";
+const OG_IMAGE_ALT =
+  "Seattle skyline and Mount Rainier in golden-hour light with the headline: Seattle, Rainier is Out.";
+
 export const metadata: Metadata = {
-  metadataBase: new URL("https://rain-or-rainier.netlify.app"),
+  metadataBase: new URL(SITE_URL),
   title: "Rain or Rainier | Seattle Weather",
-  description: "Is it raining, or is Rainier out? Find out instantly with beautiful, real-time Seattle weather.",
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
   keywords: ["Seattle weather", "Mount Rainier", "rain", "Pacific Northwest", "Seattle", "weather"],
   authors: [{ name: "Ryan", url: "https://x.com/rywigs" }],
   openGraph: {
-    title: "Rain or Rainier | Seattle Weather",
-    description: "Is it raining, or is Rainier out? Find out instantly with beautiful, real-time Seattle weather.",
-    url: "https://rain-or-rainier.netlify.app/",
+    title: "Rain or Rainier",
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
     siteName: "Rain or Rainier",
     locale: "en_US",
     type: "website",
     images: [
       {
         url: "/og-image.png",
-        width: 1680,
-        height: 945,
-        alt: "Rain or Rainier - Seattle weather showing four states: Rainier Out, Dry, Raining, and Snowing",
+        width: 1200,
+        height: 630,
+        alt: OG_IMAGE_ALT,
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Rain or Rainier | Seattle Weather",
-    description: "Is it raining, or is Rainier out? Find out instantly with beautiful, real-time Seattle weather.",
+    title: "Rain or Rainier",
+    description: SITE_DESCRIPTION,
     creator: "@rywigs",
-    images: ["/og-image.png"],
+    images: [
+      {
+        url: "/og-image.png",
+        alt: OG_IMAGE_ALT,
+      },
+    ],
   },
   icons: {
     icon: "/favicon.ico",
