@@ -282,12 +282,15 @@
   }
   .short-landscape-metrics span.font-medium {
     font-size: 2rem !important;
+    line-height: 1 !important;
   }
   .short-landscape-metrics span.font-light {
     font-size: 1.125rem !important;
+    line-height: 1 !important;
   }
   .short-landscape-metrics div.font-serif {
     font-size: 0.9375rem !important;
+    line-height: 1.375rem !important;
     margin-bottom: 0.25rem !important;
   }
 }

@@ -13,5 +13,9 @@
 | 1 | 2026-11-26T05:26:41Z | `rainier-out` (attempt 1, PNG input) | `gemini-omni-1.2-flash` | 8 | 720p | $0.00 | $0.00 | Failed immediately (`RESOURCE_EXHAUSTED`); API confirmed zero charge. |
 | 2 | 2026-11-26T05:27:38Z | `rainier-out` (attempt 1, WebP input) | `gemini-omni-1.2-flash` | 8 | 720p | $0.00 | $0.00 | Failed immediately (`RESOURCE_EXHAUSTED`); API confirmed zero charge. |
 | 3 | 2026-11-26T05:28:20Z | Diagnostic probe (`1.1-flash` + `1.2-flash`) | `gemini-omni-1.1-flash` | 3 | 720p | $0.00 | $0.00 | Confirmed `generate_content_free_tier_requests limit: 0` on this key (Free Tier; billing not enabled). Stopped. |
+| 4 | 2026-11-28T06:34:41Z | `rainier-out-1` test clip (PNG input) → `raw/rainier-out-1.mp4` | `gemini-omni-1.2-flash` | 8 | 720p | $0.57 | $0.57 | Paid key (…g1Fo, Tier 1). Success, 4.8 MB, 50s. Clouds fade in after frame 0 — loop needs crossfade. |
+| 5 | 2026-11-28T06:36:10Z | `dry-2` (PNG input) → `raw/dry-2.mp4` | `gemini-omni-1.2-flash` | 8 | 720p | $0.57 | $1.14 | Success. |
+| 6 | 2026-11-28T06:36:10Z | `raining-1` (PNG input) → `raw/raining-1.mp4` | `gemini-omni-1.2-flash` | 8 | 720p | $0.57 | $1.71 | Success. |
+| 7 | 2026-11-28T06:36:10Z | `snowing-2` (PNG input) → `raw/snowing-2.mp4` | `gemini-omni-1.2-flash` | 8 | 720p | $0.57 | $2.28 | Success. |
 
-**Total Spent:** **`$0.00 USD`** (out of `$10.00 USD` cap).
+**Total Spent:** **`$2.28 USD`** (est.) (out of `$10.00 USD` cap).
