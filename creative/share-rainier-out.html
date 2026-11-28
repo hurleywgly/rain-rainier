@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rain or Rainier — Share Card: Rainier is Out</title>
+  <style>
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Book.ttf') format('truetype'); font-weight: 300; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #101520;
+      display: grid; place-items: center;
+      overflow: hidden;
+      font-family: 'GothamLocal', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .card {
+      position: relative;
+      width: min(1200px, 96vw);
+      aspect-ratio: 1200 / 630;
+      overflow: hidden;
+      border-radius: 20px;
+      background: #242e40;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(246, 201, 139, 0.16);
+      container-type: inline-size;
+    }
+
+    .plate {
+      position: absolute; inset: 0;
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: 62% 45%;
+      filter: contrast(1.07) saturate(1.14) brightness(1.02);
+      animation: drift 24s ease-in-out infinite alternate;
+    }
+
+    .grade {
+      position: absolute; inset: 0;
+      background: linear-gradient(155deg, rgba(20,36,64,0.08) 0%, rgba(255,190,130,0.07) 48%, rgba(16,22,36,0.12) 100%);
+    }
+
+    .alpenglow {
+      position: absolute; inset: -14%;
+      background: radial-gradient(38% 34% at 74% 30%, rgba(255, 200, 136, 0.22) 0%, rgba(255, 176, 118, 0.06) 48%, transparent 74%);
+      mix-blend-mode: screen;
+      animation: breathe 18s ease-in-out infinite alternate;
+    }
+
+    .grain {
+      position: absolute; inset: 0; opacity: 0.015; pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .scrim {
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(92% 54% at 0% 0%, rgba(14,20,36,0.5) 0%, rgba(14,20,36,0.16) 44%, transparent 68%),
+        linear-gradient(0deg, rgba(10,14,26,0.74) 0%, rgba(10,14,26,0.28) 24%, transparent 46%);
+    }
+
+    .content {
+      position: relative; z-index: 2;
+      height: 100%;
+      padding: 5.5cqw 6.5cqw 5cqw;
+      display: flex; flex-direction: column;
+    }
+
+    h1 {
+      font-family: 'DidotLocal', Georgia, serif;
+      font-weight: 700;
+      color: #FAF6C2;
+      line-height: 0.92;
+      letter-spacing: -0.048em;
+      text-shadow: 0 4px 32px rgba(255, 196, 140, 0.38), 0 1px 3px rgba(0, 0, 0, 0.52);
+    }
+    .city { display: block; font-size: 5.8cqw; animation: rise 850ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+    .state { display: block; font-size: 8.8cqw; margin-top: 0.7cqw; animation: rise 900ms 120ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+    .spacer { flex: 1; }
+
+    .meta {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 1.15cqw; font-weight: 300; letter-spacing: 0.04em;
+      color: rgba(255, 255, 255, 0.76);
+      margin-bottom: 1.4cqw;
+      animation: rise 900ms 200ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .status { display: inline-flex; align-items: center; gap: 0.7cqw; }
+    .dot {
+      width: 0.6cqw; height: 0.6cqw; border-radius: 50%;
+      background: #F6C98B; box-shadow: 0 0 10px #F6C98B;
+      animation: pulse 3.4s ease-in-out infinite;
+    }
+
+    .rule {
+      height: 1px; width: 100%; margin-bottom: 2.4cqw;
+      background: linear-gradient(90deg, #F6C98B 0%, rgba(246,201,139,0.35) 42%, transparent 100%);
+      transform-origin: left;
+      animation: ruleIn 1000ms 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .metrics {
+      display: flex; align-items: flex-end; gap: 5.2cqw;
+      animation: rise 900ms 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    }
+    .metric-label {
+      font-family: 'DidotLocal', Georgia, serif; font-style: italic;
+      color: #F6C98B; font-size: 1.85cqw; margin-bottom: 0.55cqw;
+    }
+    .metric-val {
+      color: #fff; font-variant-numeric: tabular-nums; line-height: 1;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+    }
+    .metric-num { font-size: 4.8cqw; font-weight: 500; letter-spacing: -0.03em; }
+    .metric-unit { font-size: 2.7cqw; font-weight: 300; color: rgba(255,255,255,0.82); margin-left: 0.2cqw; }
+    .metric-unit.deg { vertical-align: top; margin-left: 0; }
+
+    .brand {
+      margin-left: auto; text-align: right;
+      font-family: 'DidotLocal', Georgia, serif; font-style: italic;
+      font-size: 1.45cqw; color: rgba(250, 246, 194, 0.82);
+    }
+
+    @keyframes drift { from { transform: scale(1.02) translate3d(0,0,0); } to { transform: scale(1.07) translate3d(-1.4%,-0.8%,0); } }
+    @keyframes breathe { from { opacity: 0.72; transform: translate3d(-1.5%,1%,0) scale(1); } to { opacity: 1; transform: translate3d(1.5%,-1%,0) scale(1.05); } }
+    @keyframes rise { from { opacity: 0; transform: translate3d(0,12px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+    @keyframes ruleIn { from { opacity: 0; transform: scaleX(0); } to { opacity: 0.7; transform: scaleX(1); } }
+    @keyframes pulse { 0%,100% { opacity: 0.65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.25); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <article class="card" aria-label="Seattle, Rainier is Out share card">
+    <img class="plate" src="./plates/rainier-out-1.png" alt="" />
+    <div class="grade"></div>
+    <div class="alpenglow"></div>
+    <div class="grain"></div>
+    <div class="scrim"></div>
+    <div class="content">
+      <h1>
+        <span class="city">Seattle,</span>
+        <span class="state">Rainier is Out.</span>
+      </h1>
+      <div class="spacer"></div>
+      <div class="meta">
+        <span class="status"><span class="dot"></span>Updated just now</span>
+        <span>47.6792° N · 122.3860° W</span>
+      </div>
+      <div class="rule"></div>
+      <div class="metrics">
+        <div><div class="metric-label">Temperature</div><div class="metric-val"><span class="metric-num">64</span><span class="metric-unit deg">°</span></div></div>
+        <div><div class="metric-label">Feels Like</div><div class="metric-val"><span class="metric-num">64</span><span class="metric-unit deg">°</span></div></div>
+        <div><div class="metric-label">Precipitation</div><div class="metric-val"><span class="metric-num">0</span><span class="metric-unit">%</span></div></div>
+        <div><div class="metric-label">Visibility</div><div class="metric-val"><span class="metric-num">10</span><span class="metric-unit">mi</span></div></div>
+        <div class="brand">rain-or-rainier.netlify.app</div>
+      </div>
+    </div>
+  </article>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rain or Rainier — Ambient Wall Display</title>
+  <style>
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; }
+    @font-face { font-family: 'DidotLocal'; src: url('../public/fonts/Didot-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Book.ttf') format('truetype'); font-weight: 300; font-style: normal; }
+    @font-face { font-family: 'GothamLocal'; src: url('../public/fonts/Gotham-Medium.ttf') format('truetype'); font-weight: 500; font-style: normal; }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #141a24;
+      color: #fff;
+      font-family: 'GothamLocal', -apple-system, BlinkMacSystemFont, sans-serif;
+      cursor: none;
+    }
+
+    .stage { position: fixed; inset: 0; overflow: hidden; }
+
+    .scene {
+      position: absolute; inset: 0;
+      opacity: 0;
+      transition: opacity 1800ms cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity;
+    }
+    .scene.active { opacity: 1; z-index: 2; }
+
+    .scene img, .scene video {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .scene img { animation: slowDrift 28s ease-in-out infinite alternate; }
+    .scene video { opacity: 0; transition: opacity 1200ms ease-out; }
+    .scene video.ready { opacity: 1; }
+
+    .grade, .light, .scrim, .vignette, .grain {
+      position: absolute; inset: 0; pointer-events: none;
+    }
+    .light { mix-blend-mode: screen; animation: breathe 16s ease-in-out infinite alternate; }
+    .grain {
+      opacity: 0.015;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    .vignette {
+      background: radial-gradient(146% 108% at 50% 46%, transparent 60%, rgba(0, 0, 0, 0.28) 100%);
+    }
+
+    #atmo { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
+
+    .overlay {
+      position: fixed; inset: 0; z-index: 5;
+      padding: clamp(40px, 6vh, 88px) clamp(40px, 7vw, 136px);
+      display: flex; flex-direction: column;
+      pointer-events: none;
+    }
+
+    h1 {
+      font-family: 'DidotLocal', Georgia, serif; font-weight: 700;
+      color: #FAF6C2; line-height: 0.92; letter-spacing: -0.048em;
+      text-shadow: 0 4px 36px var(--glow, rgba(0, 0, 0, 0.35)), 0 1px 3px rgba(0, 0, 0, 0.55);
+      transition: opacity 700ms ease;
+    }
+    .city { display: block; font-size: clamp(48px, 6.2vw, 112px); }
+    .state { display: block; font-size: clamp(64px, 9.6vw, 172px); margin-top: 0.08em; }
+
+    .spacer { flex: 1; }
+
+    .rule {
+      height: 1px; width: min(1040px, 100%); margin-bottom: clamp(18px, 2.6vh, 32px);
+      background: linear-gradient(90deg, var(--accent, #F6C98B) 0%, transparent 100%);
+      opacity: 0.6;
+      transition: background 1200ms ease;
+    }
+
+    .bottom-bar {
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 32px;
+    }
+    .metrics { display: flex; gap: clamp(28px, 4.5vw, 72px); transition: opacity 550ms ease; }
+    .fading { opacity: 0; }
+    .m-label {
+      font-family: 'DidotLocal', Georgia, serif; font-style: italic;
+      color: var(--accent, #F6C98B);
+      font-size: clamp(16px, 1.5vw, 24px); margin-bottom: 6px;
+      transition: color 1200ms ease;
+    }
+    .m-val {
+      font-variant-numeric: tabular-nums; line-height: 1;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.48);
+    }
+    .m-num { font-size: clamp(36px, 4.2vw, 64px); font-weight: 500; letter-spacing: -0.03em; }
+    .m-unit { font-size: clamp(20px, 2.2vw, 34px); font-weight: 300; color: rgba(255, 255, 255, 0.8); margin-left: 3px; }
+    .m-unit.deg { vertical-align: top; margin-left: 0; }
+
+    .clock {
+      text-align: right; font-variant-numeric: tabular-nums;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+    }
+    .clock-time { font-size: clamp(28px, 3vw, 48px); font-weight: 300; letter-spacing: -0.02em; color: rgba(255, 255, 255, 0.92); }
+    .clock-loc {
+      font-family: 'DidotLocal', Georgia, serif; font-style: italic;
+      font-size: clamp(14px, 1.2vw, 20px); color: var(--accent, #F6C98B); margin-top: 4px;
+    }
+
+    @keyframes slowDrift { from { transform: scale(1.02) translate3d(0,0,0); } to { transform: scale(1.07) translate3d(-1.4%,-0.8%,0); } }
+    @keyframes breathe { from { opacity: 0.72; } to { opacity: 1; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .scene, .scene img, .light { animation: none !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage" aria-hidden="true"></div>
+  <canvas id="atmo" aria-hidden="true"></canvas>
+
+  <main class="overlay" id="overlay">
+    <h1 id="headline">
+      <span class="city">Seattle,</span>
+      <span class="state" id="state-text">Rainier is Out.</span>
+    </h1>
+    <div class="spacer"></div>
+    <div class="rule"></div>
+    <div class="bottom-bar">
+      <div class="metrics" id="metrics"></div>
+      <div class="clock">
+        <div class="clock-time" id="clock-time">—</div>
+        <div class="clock-loc">Seattle, WA · 98117</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const SCENES = [
+      {
+        id: 'RAINIER_OUT', label: 'Rainier is Out.', atmo: 'alpenglow', rate: 0.94,
+        poster: './plates/rainier-out-1.png', video: '../public/videos/rainier-out.mp4',
+        pos: '52% 42%', filter: 'contrast(1.07) saturate(1.15) brightness(1.02)',
+        grade: 'linear-gradient(155deg, rgba(20,36,64,0.08) 0%, rgba(255,190,130,0.07) 48%, rgba(16,22,36,0.12) 100%)',
+        light: 'radial-gradient(44% 38% at 76% 24%, rgba(255,208,148,0.22) 0%, rgba(255,178,120,0.06) 48%, transparent 76%)',
+        scrim: 'radial-gradient(92% 52% at 0% 0%, rgba(14,20,36,0.5) 0%, rgba(14,20,36,0.16) 44%, transparent 68%), linear-gradient(0deg, rgba(10,14,26,0.72) 0%, rgba(10,14,26,0.28) 22%, transparent 44%)',
+        accent: '#F6C98B', glow: 'rgba(255, 198, 138, 0.42)',
+        data: { temp: 64, feels: 64, precip: 0, vis: 10 },
+      },
+      {
+        id: 'DRY', label: "It's Dry.", atmo: 'haze', rate: 0.92,
+        poster: './plates/dry-2.png', video: '../public/videos/dry.mp4',
+        pos: '44% 48%', filter: 'contrast(1.07) saturate(1.14) brightness(1.04)',
+        grade: 'linear-gradient(180deg, rgba(190,214,228,0.06) 0%, transparent 48%, rgba(22,30,38,0.12) 100%)',
+        light: 'radial-gradient(46% 32% at 68% 20%, rgba(226,238,246,0.14) 0%, transparent 74%)',
+        scrim: 'radial-gradient(90% 50% at 0% 0%, rgba(18,26,34,0.48) 0%, rgba(18,26,34,0.16) 42%, transparent 66%), linear-gradient(0deg, rgba(14,20,26,0.72) 0%, rgba(14,20,26,0.28) 22%, transparent 44%)',
+        accent: '#D2E0EC', glow: 'rgba(196, 218, 234, 0.28)',
+        data: { temp: 54, feels: 54, precip: 0, vis: 10 },
+      },
+      {
+        id: 'RAINING', label: "It's Raining.", atmo: 'rain', rate: 0.98,
+        poster: './plates/raining-1.png', video: '../public/videos/raining.mp4',
+        pos: '48% 50%', filter: 'contrast(1.09) saturate(1.16) brightness(0.99)',
+        grade: 'linear-gradient(170deg, rgba(22,58,52,0.12) 0%, transparent 52%, rgba(6,16,16,0.18) 100%)',
+        light: 'radial-gradient(42% 48% at 62% 18%, rgba(198,232,228,0.14) 0%, transparent 76%)',
+        scrim: 'radial-gradient(92% 52% at 0% 0%, rgba(6,14,14,0.54) 0%, rgba(6,14,14,0.2) 42%, transparent 66%), linear-gradient(0deg, rgba(4,11,12,0.74) 0%, rgba(4,11,12,0.3) 22%, transparent 44%)',
+        accent: '#A5DBD0', glow: 'rgba(128, 202, 190, 0.32)',
+        data: { temp: 47, feels: 43, precip: 100, vis: 4 },
+      },
+      {
+        id: 'SNOWING', label: "It's Snowing.", atmo: 'snow', rate: 0.9,
+        poster: './plates/snowing-2.png', video: '../public/videos/snowing.mp4',
+        pos: '58% 54%', filter: 'contrast(1.08) saturate(1.08) brightness(1.02)',
+        grade: 'linear-gradient(180deg, rgba(110,148,196,0.09) 0%, transparent 45%, rgba(28,42,68,0.1) 100%)',
+        light: 'radial-gradient(48% 36% at 34% 28%, rgba(232,244,255,0.14) 0%, transparent 74%)',
+        scrim: 'radial-gradient(104% 58% at 0% 0%, rgba(16,26,46,0.58) 0%, rgba(16,26,46,0.24) 40%, transparent 62%), linear-gradient(0deg, rgba(14,22,40,0.74) 0%, rgba(14,22,40,0.34) 22%, transparent 42%)',
+        accent: '#D8E8FF', glow: 'rgba(176, 208, 248, 0.38)',
+        data: { temp: 31, feels: 25, precip: 100, vis: 2 },
+      },
+    ];
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const stage = document.getElementById('stage');
+    const overlay = document.getElementById('overlay');
+    const stateText = document.getElementById('state-text');
+    const metricsEl = document.getElementById('metrics');
+    const clockEl = document.getElementById('clock-time');
+
+    const sceneEls = SCENES.map((s) => {
+      const el = document.createElement('div');
+      el.className = 'scene';
+      el.innerHTML = `
+        <img src="${s.poster}" alt="" style="object-position:${s.pos};filter:${s.filter}" />
+        ${reducedMotion ? '' : `<video loop muted playsinline preload="metadata" poster="${s.poster}" style="object-position:${s.pos};filter:${s.filter}"><source src="${s.video}" type="video/mp4" /></video>`}
+        <div class="grade" style="background:${s.grade}"></div>
+        <div class="light" style="background:${s.light}"></div>
+        <div class="grain"></div>
+        <div class="scrim" style="background:${s.scrim}"></div>
+        <div class="vignette"></div>
+      `;
+      const vid = el.querySelector('video');
+      if (vid) {
+        vid.playbackRate = s.rate;
+        vid.addEventListener('playing', () => vid.classList.add('ready'));
+      }
+      stage.appendChild(el);
+      return { el, vid, scene: s };
+    });
+
+    let activeIndex = 0;
+    let currentAtmo = SCENES[0].atmo;
+
+    function renderMetrics(d) {
+      metricsEl.innerHTML = [
+        ['Temperature', d.temp, '°', true],
+        ['Feels Like', d.feels, '°', true],
+        ['Precipitation', d.precip, '%', false],
+        ['Visibility', d.vis, 'mi', false],
+      ].map(([l, v, u, deg]) =>
+        `<div><div class="m-label">${l}</div><div class="m-val"><span class="m-num">${v}</span><span class="m-unit ${deg ? 'deg' : ''}">${u}</span></div></div>`
+      ).join('');
+    }
+
+    function activate(idx, immediate = false) {
+      activeIndex = idx % SCENES.length;
+      const s = SCENES[activeIndex];
+      currentAtmo = s.atmo;
+      overlay.style.setProperty('--accent', s.accent);
+      overlay.style.setProperty('--glow', s.glow);
+
+      const applyCopy = () => {
+        stateText.textContent = s.label;
+        renderMetrics(s.data);
+      };
+
+      if (immediate || reducedMotion) {
+        applyCopy();
+      } else {
+        const headline = document.getElementById('headline');
+        headline.classList.add('fading');
+        metricsEl.classList.add('fading');
+        window.setTimeout(() => {
+          applyCopy();
+          headline.classList.remove('fading');
+          metricsEl.classList.remove('fading');
+        }, 420);
+      }
+
+      sceneEls.forEach((item, i) => {
+        const isActive = i === activeIndex;
+        item.el.classList.toggle('active', isActive);
+        if (item.vid) {
+          if (isActive) { item.vid.play().catch(() => {}); }
+          else { window.setTimeout(() => { if (activeIndex !== i) item.vid.pause(); }, 1900); }
+        }
+      });
+    }
+
+    function updateClock() {
+      try {
+        clockEl.textContent = new Intl.DateTimeFormat('en-US', {
+          timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit',
+        }).format(new Date());
+      } catch {
+        clockEl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      }
+    }
+    updateClock();
+    window.setInterval(updateClock, 15000);
+
+    // Lightweight canvas particle pass synchronized with the active ambient scene
+    const canvas = document.getElementById('atmo');
+    const ctx = canvas.getContext('2d');
+    let w = 0, h = 0;
+    const particles = Array.from({ length: 84 }, (_, i) => ({
+      x: Math.random(), y: Math.random(), d: (i % 10) / 10, p: Math.random() * Math.PI * 2,
+    }));
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      w = window.innerWidth; h = window.innerHeight;
+      canvas.width = w * dpr; canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      ctx.clearRect(0, 0, w, h);
+
+      for (const p of particles) {
+        if (currentAtmo === 'rain') {
+          p.y = (p.y + (0.55 + p.d * 0.75) * dt) % 1.1;
+          p.x = (p.x - (0.14 + p.d * 0.16) * dt + 1.1) % 1.1;
+          const x = p.x * w, y = p.y * h, len = 18 + p.d * 38;
+          ctx.strokeStyle = `rgba(214,240,238,${0.08 + p.d * 0.18})`;
+          ctx.lineWidth = 0.7 + p.d * 0.8;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len * 0.25, y + len); ctx.stroke();
+        } else if (currentAtmo === 'snow') {
+          p.y = (p.y + (0.025 + p.d * 0.055) * dt) % 1.05;
+          p.x = (p.x + (0.008 + Math.sin(now * 0.0008 + p.p) * 0.014) * dt + 1.05) % 1.05;
+          ctx.fillStyle = `rgba(242,248,255,${0.25 + p.d * 0.45})`;
+          ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 1 + p.d * 2.8, 0, Math.PI * 2); ctx.fill();
+        } else if (currentAtmo === 'alpenglow') {
+          p.x = (p.x - 0.004 * (0.5 + p.d) * dt + 1) % 1;
+          p.y = (p.y - 0.003 * (0.4 + p.d) * dt + 1) % 1;
+          const a = 0.14 * (0.5 + 0.5 * Math.sin(now * 0.0008 + p.p));
+          ctx.fillStyle = `rgba(255,224,174,${a})`;
+          ctx.beginPath(); ctx.arc(p.x * w, p.y * h, 1.3 + p.d * 2.0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      if (!reducedMotion) window.requestAnimationFrame(tick);
+    }
+
+    activate(0, true);
+    if (!reducedMotion) {
+      window.requestAnimationFrame(tick);
+      window.setInterval(() => activate(activeIndex + 1), 18000);
+    }
+  </script>
+</body>
+</html>

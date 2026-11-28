@@ -3,13 +3,14 @@
 @tailwind utilities;
 
 @layer base {
+  html,
   body {
-    @apply overflow-hidden bg-[#1c222b] text-white;
+    @apply overflow-hidden max-w-full bg-[#1c222b] text-white;
   }
 }
 
 /* ------------------------------------------------------------------------ */
-/* Season art direction — ambient layers (see components/Atmosphere.tsx)   */
+/* Season art direction — cinema grade, atmosphere & motion                 */
 /* ------------------------------------------------------------------------ */
 
 @layer components {
@@ -19,187 +20,297 @@
     height: 100svh;
   }
 
+  /* Multi-plane subtle depth parallax driven by --px / --py from useSubtleParallax */
+  .season-media-plane {
+    transform: translate3d(
+        calc(var(--px, 0) * -10px),
+        calc(var(--py, 0) * -7px),
+        0
+      )
+      scale(1.035);
+    will-change: transform;
+  }
+  .season-atmo-plane {
+    transform: translate3d(
+      calc(var(--px, 0) * -18px),
+      calc(var(--py, 0) * -12px),
+      0
+    );
+    will-change: transform;
+  }
+  .season-light-plane {
+    transform: translate3d(
+      calc(var(--px, 0) * 12px),
+      calc(var(--py, 0) * 8px),
+      0
+    );
+    will-change: transform;
+  }
+
   .season-vignette {
     background: radial-gradient(
-      140% 100% at 50% 45%,
-      rgba(0, 0, 0, 0) 55%,
-      rgba(0, 0, 0, 0.35) 100%
+      146% 108% at 50% 46%,
+      rgba(0, 0, 0, 0) 60%,
+      rgba(0, 0, 0, 0.28) 100%
     );
   }
 
-  /* Rainier Out: warm light breathing over the mountain */
+  /* Subtle 35mm film grain via compact SVG fractalNoise (GPU-friendly, no heavy blend stall) */
+  .season-grain {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    background-size: 120px 120px;
+    contain: strict;
+  }
+
+  /* Subtle in-scene light cadence living inside the footage itself */
+  .season-life--alpenglow {
+    animation: life-alpenglow 20s ease-in-out infinite alternate;
+  }
+  .season-life--haze {
+    animation: life-dry 22s ease-in-out infinite alternate;
+  }
+  .season-life--rain {
+    animation: life-rain 16s ease-in-out infinite alternate;
+  }
+  .season-life--snow {
+    animation: life-snow 24s ease-in-out infinite alternate;
+  }
+
+  /* Rainier Out: localized golden-hour warmth hugging the sunlit ridge */
   .atmo-alpenglow {
     position: absolute;
-    inset: -20%;
-    background:
-      radial-gradient(40% 35% at 72% 22%, rgba(255, 190, 130, 0.28) 0%, rgba(255, 190, 130, 0) 70%),
-      radial-gradient(60% 40% at 60% 10%, rgba(255, 140, 150, 0.12) 0%, rgba(255, 140, 150, 0) 70%);
+    inset: -14%;
+    background: radial-gradient(
+      36% 32% at 75% 24%,
+      rgba(255, 200, 136, 0.22) 0%,
+      rgba(255, 176, 118, 0.06) 48%,
+      rgba(255, 176, 118, 0) 72%
+    );
     mix-blend-mode: screen;
     animation: alpenglow-drift 22s ease-in-out infinite alternate;
   }
 
-  /* Dry: low marine-layer haze sliding across */
-  .atmo-haze {
+  /* Dry: single delicate high-sky cloud drift localized behind the upper skyline (never veils foreground) */
+  .atmo-cloud-pass {
     position: absolute;
+    top: 10%;
     left: -50%;
     width: 200%;
-    filter: blur(24px);
-    animation: haze-slide 70s linear infinite;
-  }
-  .atmo-haze--near {
-    top: 52%;
-    height: 30%;
+    height: 22%;
+    opacity: 0.42;
+    filter: blur(26px);
     background: linear-gradient(
       90deg,
-      rgba(220, 228, 236, 0) 0%,
-      rgba(220, 228, 236, 0.14) 25%,
-      rgba(220, 228, 236, 0.04) 50%,
-      rgba(220, 228, 236, 0.16) 75%,
-      rgba(220, 228, 236, 0) 100%
+      rgba(226, 238, 246, 0) 0%,
+      rgba(226, 238, 246, 0.14) 24%,
+      rgba(226, 238, 246, 0.02) 52%,
+      rgba(226, 238, 246, 0.14) 78%,
+      rgba(226, 238, 246, 0) 100%
     );
-  }
-  .atmo-haze--far {
-    top: 20%;
-    height: 24%;
-    opacity: 0.7;
-    background: linear-gradient(
-      90deg,
-      rgba(220, 228, 236, 0.1) 0%,
-      rgba(220, 228, 236, 0) 30%,
-      rgba(220, 228, 236, 0.12) 60%,
-      rgba(220, 228, 236, 0) 100%
-    );
-    animation-duration: 110s;
-    animation-direction: reverse;
+    animation: haze-slide 74s linear infinite;
   }
 
-  /* Raining: fine angled streaks, two depths */
-  .atmo-rain {
+  /* Raining: light misty valley breath tucked in the background trees */
+  .atmo-rain-mist {
     position: absolute;
-    inset: -10% -10%;
-    transform: rotate(8deg);
-    background-image: repeating-linear-gradient(
-      90deg,
-      rgba(210, 235, 240, 0) 0px,
-      rgba(210, 235, 240, 0) 11px,
-      rgba(210, 235, 240, 0.5) 12px,
-      rgba(210, 235, 240, 0) 13px
+    inset: -8% -35%;
+    width: 170%;
+    background: radial-gradient(
+      38% 34% at 56% 40%,
+      rgba(196, 228, 224, 0.1) 0%,
+      rgba(168, 208, 204, 0.03) 48%,
+      rgba(168, 208, 204, 0) 74%
     );
-    -webkit-mask-image: repeating-linear-gradient(
-      180deg,
-      #000 0px,
-      #000 26px,
-      transparent 26px,
-      transparent 150px
-    );
-    mask-image: repeating-linear-gradient(
-      180deg,
-      #000 0px,
-      #000 26px,
-      transparent 26px,
-      transparent 150px
-    );
-    animation: rain-fall 0.9s linear infinite;
-  }
-  .atmo-rain--far {
-    opacity: 0.1;
-    background-size: 37px 100%;
-    animation-duration: 1.3s;
-  }
-  .atmo-rain--near {
-    opacity: 0.14;
-    background-size: 83px 100%;
-    -webkit-mask-size: 100% 210px;
-    mask-size: 100% 210px;
-  }
-
-  /* Snowing: two depths of soft flakes drifting down and across */
-  .atmo-snow {
-    position: absolute;
-    inset: -10%;
-    background-repeat: repeat;
-    animation: snow-fall 18s linear infinite;
-  }
-  .atmo-snow--far {
-    opacity: 0.55;
-    background-image:
-      radial-gradient(1.5px 1.5px at 20px 30px, #fff 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 90px 120px, #fff 50%, transparent 51%),
-      radial-gradient(1px 1px at 150px 60px, #fff 50%, transparent 51%),
-      radial-gradient(1.5px 1.5px at 60px 170px, #fff 50%, transparent 51%);
-    background-size: 200px 200px;
-    animation-duration: 26s;
-  }
-  .atmo-snow--near {
-    opacity: 0.75;
-    filter: blur(0.6px);
-    background-image:
-      radial-gradient(3px 3px at 40px 60px, #fff 50%, transparent 51%),
-      radial-gradient(2.5px 2.5px at 220px 180px, #fff 50%, transparent 51%),
-      radial-gradient(3px 3px at 300px 40px, #fff 50%, transparent 51%);
-    background-size: 360px 360px;
+    filter: blur(20px);
+    animation: haze-slide 52s linear infinite;
   }
 
   /* Typography lift — tinted per season via --season-glow */
   .season-headline {
     text-shadow:
-      0 2px 24px var(--season-glow, rgba(0, 0, 0, 0.3)),
-      0 1px 2px rgba(0, 0, 0, 0.45);
+      0 4px 32px var(--season-glow, rgba(0, 0, 0, 0.35)),
+      0 1px 3px rgba(0, 0, 0, 0.52);
   }
   .season-text-shadow {
-    text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.4);
+    text-shadow:
+      0 2px 16px rgba(0, 0, 0, 0.42),
+      0 1px 2px rgba(0, 0, 0, 0.48);
   }
 
-  /* Headline + metrics entrance */
+  /* Entrance & transition motions (total text entrance <= 550ms) */
   .animate-rise {
-    animation: rise 900ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation: rise 360ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
-  .animate-season-in {
-    animation: season-in 1200ms ease-out both;
+  .animate-rule-reveal {
+    animation: rule-reveal 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-scene-crossfade {
+    animation: scene-crossfade 1250ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-poster-drift {
+    animation: poster-drift 28s ease-in-out infinite alternate;
+  }
+  .animate-light-breathe {
+    animation: light-breathe 16s ease-in-out infinite alternate;
+  }
+  .animate-dot-pulse {
+    animation: dot-pulse 3.6s ease-in-out infinite;
   }
 }
 
+@keyframes life-alpenglow {
+  from { filter: brightness(0.99) saturate(1.0); }
+  to   { filter: brightness(1.035) saturate(1.05); }
+}
+@keyframes life-dry {
+  from { filter: brightness(0.99); }
+  to   { filter: brightness(1.035); }
+}
+@keyframes life-rain {
+  from { filter: brightness(0.98) contrast(1.0); }
+  to   { filter: brightness(1.03) contrast(1.03); }
+}
+@keyframes life-snow {
+  from { filter: brightness(0.99); }
+  to   { filter: brightness(1.03); }
+}
 @keyframes alpenglow-drift {
-  from { transform: translate3d(-2%, 1%, 0) scale(1); opacity: 0.8; }
-  to   { transform: translate3d(2%, -1%, 0) scale(1.06); opacity: 1; }
+  from {
+    transform: translate3d(-2%, 1%, 0) scale(1);
+    opacity: 0.78;
+  }
+  to {
+    transform: translate3d(2%, -1.2%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+@keyframes light-breathe {
+  from {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
 }
 @keyframes haze-slide {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(25%, 0, 0); }
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(25%, 0, 0);
+  }
 }
-@keyframes rain-fall {
-  from { -webkit-mask-position: 0 0; mask-position: 0 0; }
-  to   { -webkit-mask-position: 0 150px; mask-position: 0 150px; }
+@keyframes poster-drift {
+  from {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.065) translate3d(-1.2%, -0.8%, 0);
+  }
 }
-.atmo-rain--near { animation-name: rain-fall-near; }
-@keyframes rain-fall-near {
-  from { -webkit-mask-position: 0 0; mask-position: 0 0; }
-  to   { -webkit-mask-position: 0 210px; mask-position: 0 210px; }
-}
-@keyframes snow-fall {
-  from { background-position: 0 0; }
-  to   { background-position: 60px 360px; }
-}
-.atmo-snow--far { animation-name: snow-fall-far; }
-@keyframes snow-fall-far {
-  from { background-position: 0 0; }
-  to   { background-position: 30px 200px; }
+@keyframes scene-crossfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 @keyframes rise {
-  from { opacity: 0; transform: translate3d(0, 14px, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
-@keyframes season-in {
-  from { opacity: 0; transform: scale(1.03); }
-  to   { opacity: 1; transform: scale(1); }
+@keyframes rule-reveal {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 0.65;
+    transform: scaleX(1);
+  }
+}
+@keyframes dot-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+/* Compact single-row layout for short landscape viewports (e.g. 667x375 phones) */
+@media (max-height: 500px) and (min-width: 500px) {
+  .short-landscape-container {
+    padding-top: 1.25rem !important;
+    padding-bottom: 3.25rem !important;
+  }
+  .short-landscape-city {
+    font-size: 2rem !important;
+  }
+  .short-landscape-state {
+    font-size: 2.75rem !important;
+    margin-top: 0.125rem !important;
+  }
+  .short-landscape-status {
+    margin-bottom: 0.5rem !important;
+  }
+  .short-landscape-rule {
+    margin-bottom: 0.75rem !important;
+  }
+  .short-landscape-metrics {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: flex-end !important;
+    gap: 1.75rem !important;
+    max-width: none !important;
+    margin-bottom: 0.5rem !important;
+  }
+  .short-landscape-secondary {
+    display: contents !important;
+  }
+  .short-landscape-metrics span.font-medium {
+    font-size: 2rem !important;
+    line-height: 1 !important;
+  }
+  .short-landscape-metrics span.font-light {
+    font-size: 1.125rem !important;
+    line-height: 1 !important;
+  }
+  .short-landscape-metrics div.font-serif {
+    font-size: 0.9375rem !important;
+    line-height: 1.375rem !important;
+    margin-bottom: 0.25rem !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
+    animation: none !important;
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+    transition: none !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .season-media-plane,
+  .season-atmo-plane,
+  .season-light-plane {
+    transform: none !important;
+    will-change: auto;
   }
 }
