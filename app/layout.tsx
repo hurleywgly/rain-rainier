@@ -5,7 +5,7 @@ import { PostHogProvider } from "./providers/posthog-provider";
 
 const SITE_URL = "https://rain-or-rainier.netlify.app";
 const SITE_DESCRIPTION =
-  "Is it raining, or is Rainier out? The only two Seattle weather questions, live from NWS and METAR.";
+  "Is it raining, or is Rainier out? Real-time Seattle weather and Mount Rainier visibility, scored from NWS and METAR.";
 const OG_IMAGE_ALT =
   "Seattle skyline and Mount Rainier in golden-hour light with the headline: Seattle, Rainier is Out.";
 
